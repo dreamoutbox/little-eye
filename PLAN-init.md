@@ -97,19 +97,19 @@ little-eye/
 
 ---
 
-### Phase 3: ingest-server (axum, receive + produce to Kafka) [STATUS: TODO]
+### Phase 3: ingest-server (axum, receive + produce to Kafka) [STATUS: DONE]
 - Goal: HTTP endpoint accepts a batch of trace events from frontend, validates, publishes to Kafka.
 - Tasks:
-  - [ ] `POST /v1/trace` endpoint: accepts JSON body (`{ session_id, anon_id, user_id: Option<String>, events: [TraceEvent] }`) — no auth required, anonymous traffic allowed by design; `anon_id` always present, `user_id` present only after the frontend has called `identify()`
-  - [ ] **Client IP extraction**: read real client IP from `X-Forwarded-For`/`X-Real-IP` when behind a proxy (configurable trusted-proxy allowlist), else `ConnectInfo` peer addr; handle both IPv4 and IPv6 (`std::net::IpAddr` covers both natively — no special-casing needed beyond parsing). This IP becomes the anonymous identifier whenever `user_id` is absent.
-  - [ ] **Rate limiting middleware**, keyed by client IP, generous limits for v1 (e.g. `governor`/`tower_governor` crate — token bucket, something like 1000 req/min burst 200, tune later from real traffic, not guessed precision); returns `429` when exceeded, no IP banning/blocklist logic yet
-  - [ ] Basic request validation (non-empty batch, overall size cap at the HTTP layer, reject malformed session_id)
-  - [ ] Kafka producer setup (`rdkafka` crate), keyed by `session_id` for partition affinity — message payload carries both `user_id` (if present) and resolved `ip_address` alongside events
-  - [ ] **Batch splitting**: before producing, chunk `events` into multiple Kafka messages so each stays under a safe margin of `message.max.bytes` (e.g. 900KB default margin); one HTTP request may yield N Kafka messages — all share the same `session_id` key, no ordering metadata needed since each event already carries its own timestamp
-  - [ ] Health check endpoint `/healthz`
-  - [ ] CORS config (frontend recorder runs on arbitrary origins — needs permissive or configurable CORS)
-  - [ ] Structured logging (`tracing` crate), config via env vars (Kafka brokers, bind addr)
-  - [ ] Dockerfile for `ingest-server` (multi-stage build, `cargo-chef` for layer caching)
+  - [x] `POST /v1/trace` endpoint: accepts JSON body (`{ session_id, anon_id, user_id: Option<String>, events: [TraceEvent] }`) — no auth required, anonymous traffic allowed by design; `anon_id` always present, `user_id` present only after the frontend has called `identify()`
+  - [x] **Client IP extraction**: read real client IP from `X-Forwarded-For`/`X-Real-IP` when behind a proxy (configurable trusted-proxy allowlist), else `ConnectInfo` peer addr; handle both IPv4 and IPv6 (`std::net::IpAddr` covers both natively — no special-casing needed beyond parsing). This IP becomes the anonymous identifier whenever `user_id` is absent.
+  - [x] **Rate limiting middleware**, keyed by client IP, generous limits for v1 (e.g. `governor`/`tower_governor` crate — token bucket, something like 1000 req/min burst 200, tune later from real traffic, not guessed precision); returns `429` when exceeded, no IP banning/blocklist logic yet
+  - [x] Basic request validation (non-empty batch, overall size cap at the HTTP layer, reject malformed session_id)
+  - [x] Kafka producer setup (`rdkafka` crate), keyed by `session_id` for partition affinity — message payload carries both `user_id` (if present) and resolved `ip_address` alongside events
+  - [x] **Batch splitting**: before producing, chunk `events` into multiple Kafka messages so each stays under a safe margin of `message.max.bytes` (e.g. 900KB default margin); one HTTP request may yield N Kafka messages — all share the same `session_id` key, no ordering metadata needed since each event already carries its own timestamp
+  - [x] Health check endpoint `/healthz`
+  - [x] CORS config (frontend recorder runs on arbitrary origins — needs permissive or configurable CORS)
+  - [x] Structured logging (`tracing` crate), config via env vars (Kafka brokers, bind addr)
+  - [x] Dockerfile for `ingest-server` (multi-stage build, `cargo-chef` for layer caching)
 - Done when: `curl -X POST localhost:PORT/v1/trace` with a sample batch (no auth header) results in a message visible in the Kafka topic (verify via `kcat`/Kafka UI) carrying the resolved `ip_address`; requests without `user_id` still succeed; exceeding the rate limit from one IP returns `429` while a different IP is unaffected.
 
 ---
