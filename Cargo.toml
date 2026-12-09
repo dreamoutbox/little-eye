@@ -1,6 +1,30 @@
-[package]
-name = "little-eye"
-version = "0.1.0"
-edition = "2024"
+[workspace]
+resolver = "2"
+members = [
+    "crates/trace-core",
+    "crates/ingest-server",
+    "crates/trace-consumer",
+    "crates/api-server",
+]
 
-[dependencies]
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+license = "MIT"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4", "serde"] }
+tokio = { version = "1", features = ["full"] }
+axum = "0.8"
+tower = "0.5"
+tower-http = { version = "0.6", features = ["cors", "trace", "limit"] }
+rdkafka = { version = "0.37", features = ["cmake-build", "tokio"] }
+clickhouse = { version = "0.13", features = ["uuid"] }
+governor = "0.8"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+thiserror = "2"
+chrono = { version = "0.4", features = ["serde"] }
+trace-core = { path = "crates/trace-core" }
