@@ -67,16 +67,16 @@ little-eye/
 
 ---
 
-### Phase 1: Workspace scaffold + shared types [STATUS: TODO]
+### Phase 1: Workspace scaffold + shared types [STATUS: DONE]
 - Goal: Rust workspace builds with empty crates and shared trace event schema.
 - Tasks:
-  - [ ] `cargo new --lib` for `trace-core`, `cargo new --bin` for `ingest-server`, `trace-consumer`, `api-server`
-  - [ ] Root `Cargo.toml` with `[workspace] members = [...]`, shared dependency versions via `[workspace.dependencies]`
-  - [ ] Define `trace-core` event schema: `TraceEvent` enum (Snapshot, Mutation, Input, Console, Network), `serde::{Serialize, Deserialize}`, session/session-event IDs as UUID
-  - [ ] Define session identity shape: `anon_id: String` (client-generated UUID, always present) + `user_id: Option<String>` (app-supplied, set after `identify()`) + `ip_address: IpAddr` (v4 or v6, secondary signal — rate limiting/geoIP, not identity)
-  - [ ] Define an `IdentifyEvent` variant (or sibling message type) carrying `{ anon_id, user_id, timestamp }`, produced whenever the frontend calls `identify()`
-  - [ ] Define Kafka topic name + partition key convention (partition by `session_id`) as constants in `trace-core`
-  - [ ] Add `.gitignore`, root `README.md` stub
+  - [x] `cargo new --lib` for `trace-core`, `cargo new --bin` for `ingest-server`, `trace-consumer`, `api-server`
+  - [x] Root `Cargo.toml` with `[workspace] members = [...]`, shared dependency versions via `[workspace.dependencies]`
+  - [x] Define `trace-core` event schema: `TraceEvent` enum (Snapshot, Mutation, Input, Console, Network), `serde::{Serialize, Deserialize}`, session/session-event IDs as UUID
+  - [x] Define session identity shape: `anon_id: String` (client-generated UUID, always present) + `user_id: Option<String>` (app-supplied, set after `identify()`) + `ip_address: IpAddr` (v4 or v6, secondary signal — rate limiting/geoIP, not identity)
+  - [x] Define an `IdentifyEvent` variant (or sibling message type) carrying `{ anon_id, user_id, timestamp }`, produced whenever the frontend calls `identify()`
+  - [x] Define Kafka topic name + partition key convention (partition by `session_id`) as constants in `trace-core`
+  - [x] Add `.gitignore`, root `README.md` stub
 - Done when: `cargo build --workspace` succeeds with 4 crates, no business logic yet.
 
 ---

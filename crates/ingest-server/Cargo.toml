@@ -1,0 +1,8 @@
+[package]
+name = "ingest-server"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+trace-core.workspace = true
