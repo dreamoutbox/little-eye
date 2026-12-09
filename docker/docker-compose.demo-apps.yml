@@ -1,26 +1,12 @@
 services:
-  react-todo:
+  demo-apps:
     build:
       context: ..
-      dockerfile: docker/react-todo.Dockerfile
+      dockerfile: docker/demo-apps.Dockerfile
     ports:
       - "5174:80"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-      start_period: 5s
-    restart: unless-stopped
-
-  static-todo:
-    build:
-      context: ..
-      dockerfile: docker/static-todo.Dockerfile
-    ports:
-      - "5175:5175"
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5175/"]
       interval: 5s
       timeout: 5s
       retries: 10

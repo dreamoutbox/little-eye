@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 source "${SCRIPT_DIR}/compose-files.sh"
 
-up_args=(up -d --wait)
+up_args=(up -d --wait --remove-orphans)
 for arg in "$@"; do
   case "${arg}" in
     --build)

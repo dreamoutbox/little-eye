@@ -37,3 +37,88 @@ Run tests and linter:
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 ```
+
+## Dev setup
+
+### Docker Compose Files
+
+Compose files live under `docker/` and are layered together by the helper scripts:
+
+- `docker/docker-compose.base.yml`: Base infrastructure services — ClickHouse, Kafka (KRaft mode), `kafka-init` topic bootstrapper, and Kafka UI.
+- `docker/docker-compose.dev.yml`: Core backend services under active development — `ingest-server`, `trace-consumer`, and `api-server`.
+- `docker/docker-compose.dashboard.yml`: Admin session-replay web dashboard (`dashboard`, served via nginx).
+- `docker/docker-compose.demo-apps.yml`: Containerized demo applications (`demo-apps`, served via nginx at `/react-todo` and `/static-todo`) used for manual end-to-end trace testing.
+
+### Scripts (`./scripts`)
+
+- `scripts/compose-files.sh`: Shared file-list definition (`COMPOSE_FILE_ARGS`) sourced by the other compose scripts so all four compose files stay in sync.
+- `scripts/dev-up.sh`: Brings up the combined stack (`up -d --wait --remove-orphans`) and ensures the Kafka topic exists. Pass `--build` to rebuild images before starting.
+- `scripts/dev-down.sh`: Stops and removes containers in the combined stack. Pass `-v` or `--volumes` to also remove ClickHouse and Kafka data volumes.
+- `scripts/dev-logs.sh`: Streams container logs (`logs -f`) for all services or specific service names (e.g. `./scripts/dev-logs.sh ingest-server trace-consumer`).
+- `scripts/build-images.sh`: Builds Docker images for all services (or specific service names passed as arguments) without starting containers.
+- `scripts/create-topic.sh`: Creates the `trace-events` Kafka topic (6 partitions, idempotent) by running `kafka-topics.sh` inside the `kafka` container from the host.
+- `scripts/kafka-init-topic.sh`: Entrypoint script mounted into the `kafka-init` container to initialize the `trace-events` topic automatically on startup.
+
+### Services, Ports, and URLs
+
+| Service | Exposed Ports | URL |
+| --- | --- | --- |
+| `clickhouse` | `8123`, `9000` | `http://localhost:8123` (HTTP), `localhost:9000` (native) |
+| `kafka` | `9092` | `localhost:9092` (Kafka broker) |
+| `kafka-ui` | `8085` | `http://localhost:8085` |
+| `ingest-server` | `3001` | `http://localhost:3001` (`/healthz`, `POST /v1/trace`, `POST /v1/identify`) |
+| `trace-consumer` | none | internal worker (consumes Kafka -> inserts into ClickHouse) |
+| `api-server` | `3002` | `http://localhost:3002` (`/healthz`, `/v1/*`, dev `X-API-Key: dev-api-key-change-me`) |
+| `dashboard` | `3000` | `http://localhost:3000` (local Vite dev: `http://localhost:5173`) |
+| `demo-apps` | `5174` | `http://localhost:5174/react-todo`, `http://localhost:5174/static-todo` |
+
+### Development Workflow
+
+1. **Start the full stack**
+
+   ```bash
+   ./scripts/dev-up.sh --build
+   ```
+
+   Open `http://localhost:5174/react-todo` or `http://localhost:5174/static-todo`, add/toggle todos, identify a user, and trigger a console error or failed fetch. Then open `http://localhost:3000` to browse and replay recorded sessions (default dev API key: `dev-api-key-change-me`).
+
+2. **Iterate on Rust backend services locally**
+
+   Keep base infrastructure running and stop the containerized service you want to run locally with `cargo`:
+
+   ```bash
+   docker compose -f docker/docker-compose.base.yml up -d --wait
+   KAFKA_BROKERS=localhost:9092 cargo run -p ingest-server
+   KAFKA_BROKERS=localhost:9092 CLICKHOUSE_URL=http://localhost:8123 cargo run -p trace-consumer
+   CLICKHOUSE_URL=http://localhost:8123 API_KEYS=dev-api-key-change-me cargo run -p api-server
+   ```
+
+   Verify changes before committing:
+
+   ```bash
+   cargo test --workspace
+   cargo clippy --workspace --all-targets -- -D warnings
+   ```
+
+3. **Iterate on frontend packages locally**
+
+   - **Recorder (`frontend/recorder`)**: Build first whenever recorder code changes (tests and demo apps read `dist/`):
+     ```bash
+     cd frontend/recorder && npm ci && npm run typecheck && npm run build && npm run test
+     ```
+   - **Dashboard (`frontend/dashboard`)**: Run Vite HMR on `http://localhost:5173` (already allowed in `api-server` `CORS_ORIGINS`):
+     ```bash
+     cd frontend/dashboard && npm ci && npm run dev
+     ```
+   - **Demo apps standalone**: `cd test-apps/react-todo && npm run dev` (`http://localhost:5174`) or `cd test-apps/static-todo && npm run dev` (`http://localhost:5175`).
+
+4. **Rebuild containers, inspect logs, and clean up**
+
+   ```bash
+   ./scripts/dev-up.sh --build          # rebuild and restart changed services
+   ./scripts/dev-logs.sh ingest-server  # tail logs for one or more services
+   ./scripts/dev-down.sh                # stop containers (keep volumes)
+   ./scripts/dev-down.sh -v             # stop containers and wipe ClickHouse/Kafka data
+   ```
+
+
