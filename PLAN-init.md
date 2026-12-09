@@ -140,16 +140,16 @@ little-eye/
 
 ---
 
-### Phase 6: api-server (axum, query API for dashboard) [STATUS: TODO]
+### Phase 6: api-server (axum, query API for dashboard) [STATUS: DONE]
 - Goal: REST API serving session list, session detail/event stream, basic aggregate stats, from ClickHouse.
 - Tasks:
-  - [ ] `GET /v1/sessions` — paginated list (session_id, anon_id, start/end time, url, event count, error count); resolves `user_id` via a lookup against the `identities` table (not just the `sessions.user_id` column) so a session that started anonymous and was `identify()`-ed mid-session still shows the real user
-  - [ ] `GET /v1/sessions/:id/events` — ordered event stream for one session (this is the replay feed — must return events in the exact order/shape rrweb-player expects)
-  - [ ] `GET /v1/stats/summary` — basic aggregates (sessions per day, error rate, etc.) — simple ClickHouse `GROUP BY` queries
-  - [ ] `DELETE /v1/sessions/:id` — issues async `ALTER TABLE trace_events DELETE WHERE session_id = :id` mutation against ClickHouse, plus sets `deleted_at` on the `sessions` row synchronously (so it drops from listings immediately even though the underlying event rows are purged asynchronously by the mutation)
-  - [ ] **API key auth middleware** (tower `Layer`): validates `X-API-Key` header against configured key(s) (env var for v1 — a proper key-management table is future work), applied to all routes
-  - [ ] CORS config for dashboard origin
-  - [ ] Dockerfile + add to docker-compose
+  - [x] `GET /v1/sessions` — paginated list (session_id, anon_id, start/end time, url, event count, error count); resolves `user_id` via a lookup against the `identities` table (not just the `sessions.user_id` column) so a session that started anonymous and was `identify()`-ed mid-session still shows the real user
+  - [x] `GET /v1/sessions/:id/events` — ordered event stream for one session (this is the replay feed — must return events in the exact order/shape rrweb-player expects)
+  - [x] `GET /v1/stats/summary` — basic aggregates (sessions per day, error rate, etc.) — simple ClickHouse `GROUP BY` queries
+  - [x] `DELETE /v1/sessions/:id` — issues async `ALTER TABLE trace_events DELETE WHERE session_id = :id` mutation against ClickHouse, plus sets `deleted_at` on the `sessions` row synchronously (so it drops from listings immediately even though the underlying event rows are purged asynchronously by the mutation)
+  - [x] **API key auth middleware** (tower `Layer`): validates `X-API-Key` header against configured key(s) (env var for v1 — a proper key-management table is future work), applied to all routes
+  - [x] CORS config for dashboard origin
+  - [x] Dockerfile + add to docker-compose
 - Done when: dashboard-shaped JSON is returned for a live session recorded in Phase 4/5's test data; requests without a valid API key are rejected with 401; `DELETE /v1/sessions/:id` removes the session from listings and its events are gone from ClickHouse after the mutation completes.
 
 ---
