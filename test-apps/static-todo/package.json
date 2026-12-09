@@ -1,0 +1,11 @@
+{
+  "name": "static-todo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Plain HTML/CSS/JS todo app for validating @little-eye/recorder IIFE bundle",
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs"
+  }
+}

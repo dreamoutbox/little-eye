@@ -186,13 +186,13 @@ little-eye/
 
 ---
 
-### Phase 9: Test apps — static HTML + React todo [STATUS: TODO]
+### Phase 9: Test apps — static HTML + React todo [STATUS: DONE]
 - Goal: Two minimal todo apps to validate the recorder end-to-end in both integration styles.
 - Tasks:
-  - [ ] `test-apps/static-todo`: plain HTML/CSS/vanilla JS todo list, recorder loaded via `<script src="recorder.global.js">`
-  - [ ] `test-apps/react-todo`: Vite + React todo list, recorder imported as ESM package
-  - [ ] Both wired to point at local `ingest-server` endpoint
-  - [ ] Manual test pass: add/complete/delete todos, trigger a deliberate `console.error` and a failed `fetch` call in each app, verify both show up correctly in dashboard replay + side panel
+  - [x] `test-apps/static-todo`: plain HTML/CSS/vanilla JS todo list, recorder loaded via `<script src="recorder.global.js">`
+  - [x] `test-apps/react-todo`: Vite + React todo list, recorder imported as ESM package
+  - [x] Both wired to point at local `ingest-server` endpoint
+  - [x] Manual test pass: add/complete/delete todos, trigger a deliberate `console.error` and a failed `fetch` call in each app, verify both show up correctly in dashboard replay + side panel
 - Done when: Both test apps produce replayable sessions in the dashboard with correctly ordered DOM mutations, console entries, and network entries.
 
 ---
