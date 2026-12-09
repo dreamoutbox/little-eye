@@ -3,6 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+source "${SCRIPT_DIR}/compose-files.sh"
 
 down_args=(down)
 for arg in "$@"; do
@@ -17,4 +18,4 @@ for arg in "$@"; do
   esac
 done
 
-docker compose -f "${REPO_ROOT}/docker/docker-compose.yml" "${down_args[@]}"
+docker compose "${COMPOSE_FILE_ARGS[@]}" "${down_args[@]}"
