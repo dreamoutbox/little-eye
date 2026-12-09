@@ -128,14 +128,14 @@ little-eye/
 
 ---
 
-### Phase 5: docker-compose integration of Rust services [STATUS: TODO]
+### Phase 5: docker-compose integration of Rust services [STATUS: DONE]
 - Goal: All three Rust services + Kafka + ClickHouse run together via one compose command.
 - Tasks:
-  - [ ] Add `ingest-server`, `trace-consumer`, `api-server` (stub for now) services to `docker-compose.yml`, built from their Dockerfiles
-  - [ ] Wire env vars/service names for inter-container networking (Kafka broker address, ClickHouse address)
-  - [ ] `scripts/build-images.sh`: build all three images
-  - [ ] `scripts/dev-up.sh` updated to include `--build` option
-  - [ ] Verify restart/dependency ordering (`depends_on` + healthchecks so Rust services wait for Kafka/ClickHouse readiness)
+  - [x] Add `ingest-server`, `trace-consumer`, `api-server` (stub for now) services to `docker-compose.yml`, built from their Dockerfiles
+  - [x] Wire env vars/service names for inter-container networking (Kafka broker address, ClickHouse address)
+  - [x] `scripts/build-images.sh`: build all three images
+  - [x] `scripts/dev-up.sh` updated to include `--build` option
+  - [x] Verify restart/dependency ordering (`depends_on` + healthchecks so Rust services wait for Kafka/ClickHouse readiness)
 - Done when: `./scripts/dev-up.sh` from clean state brings up the full backend stack and a manual curl→Kafka→ClickHouse round trip works end-to-end in containers (not just on host).
 
 ---
