@@ -81,18 +81,18 @@ little-eye/
 
 ---
 
-### Phase 2: ClickHouse schema + Kafka docker-compose foundation [STATUS: TODO]
+### Phase 2: ClickHouse schema + Kafka docker-compose foundation [STATUS: DONE]
 - Goal: ClickHouse + Kafka (KRaft) running locally via compose, schema applied.
 - Tasks:
-  - [ ] `docker/docker-compose.yml`: ClickHouse, Kafka (KRaft mode, no Zookeeper needed on modern images), Kafka UI (optional, for dev debugging topics)
-  - [ ] ClickHouse init SQL (`docker/clickhouse-init/`):
+  - [x] `docker/docker-compose.yml`: ClickHouse, Kafka (KRaft mode, no Zookeeper needed on modern images), Kafka UI (optional, for dev debugging topics)
+  - [x] ClickHouse init SQL (`docker/clickhouse-init/`):
     - `trace_events` table (MergeTree, `ORDER BY (session_id, timestamp)`, `PARTITION BY toYYYYMM(timestamp)`, TTL)
     - `sessions` table (session_id, anon_id, start/end time, user agent, url, summary stats, `deleted_at Nullable(DateTime)`, `user_id Nullable(String)`, `ip_address String`)
     - `identities` table (`ReplacingMergeTree` keyed by `anon_id`, columns `anon_id, user_id, updated_at`, `ORDER BY anon_id`) — the anon→user alias mapping; `ReplacingMergeTree` means the latest `identify()` call per `anon_id` wins on merge, with `FINAL`/`argMax` used at query time for the current mapping
-  - [ ] Mount init SQL into ClickHouse container's auto-init directory
-  - [ ] `scripts/dev-up.sh` / `scripts/dev-down.sh`: wrap `docker compose up -d` / `down`, with `-v` flag option for volume wipe
-  - [ ] `scripts/dev-logs.sh <service>`: wraps `docker compose logs -f`
-  - [ ] `scripts/create-topic.sh`: create `trace-events` topic with **6 partitions** via kafka CLI inside container
+  - [x] Mount init SQL into ClickHouse container's auto-init directory
+  - [x] `scripts/dev-up.sh` / `scripts/dev-down.sh`: wrap `docker compose up -d` / `down`, with `-v` flag option for volume wipe
+  - [x] `scripts/dev-logs.sh <service>`: wraps `docker compose logs -f`
+  - [x] `scripts/create-topic.sh`: create `trace-events` topic with **6 partitions** via kafka CLI inside container
 - Done when: `./scripts/dev-up.sh` brings up Kafka + ClickHouse, `trace_events` table exists and is queryable, topic exists.
 
 ---
