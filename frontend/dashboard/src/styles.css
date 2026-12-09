@@ -130,9 +130,9 @@ code {
 
 .main-content {
   width: 100%;
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 20px 24px 36px;
+  max-width: none;
+  margin: 0;
+  padding: 16px 0 36px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -438,19 +438,81 @@ code {
 
 .replay-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
+  grid-template-columns: minmax(0, 1fr) 360px;
   gap: 16px;
   align-items: start;
 }
 
 .replay-stage {
-  overflow-x: auto;
+  overflow: hidden;
+  padding: 12px;
   display: flex;
   justify-content: center;
 }
 
 .player-host {
-  max-width: 100%;
+  width: 100%;
+}
+
+/* Override rrweb-player's light Svelte-scoped defaults so controls and letterbox blend with the dark dashboard. */
+.app-shell .replay-stage .player-host .rr-player {
+  background: #0b0e14;
+  border: 1px solid var(--border-subtle);
+  box-shadow: none;
+  float: none;
+  margin: 0 auto;
+  overflow: hidden;
+}
+
+.app-shell .replay-stage .player-host .rr-player__frame {
+  background: #0b0e14;
+}
+
+.app-shell .replay-stage .player-host .rr-controller {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.app-shell .replay-stage .player-host .rr-timeline__time {
+  color: var(--text-primary);
+}
+
+.app-shell .replay-stage .player-host .rr-progress {
+  background: #333b4f;
+  border-top-color: var(--bg-elevated);
+  border-bottom-color: var(--bg-elevated);
+}
+
+.app-shell .replay-stage .player-host .rr-progress__step {
+  background: rgba(79, 140, 255, 0.45);
+}
+
+.app-shell .replay-stage .player-host .rr-progress__handler {
+  background: var(--accent);
+}
+
+.app-shell .replay-stage .player-host .rr-controller__btns,
+.app-shell .replay-stage .player-host .rr-controller__btns button {
+  color: var(--text-primary);
+}
+
+.app-shell .replay-stage .player-host .rr-controller__btns svg,
+.app-shell .replay-stage .player-host .rr-controller__btns svg path {
+  fill: currentColor;
+}
+
+.app-shell .replay-stage .player-host .rr-controller__btns button:hover {
+  background: var(--bg-hover);
+}
+
+.app-shell .replay-stage .player-host .rr-controller__btns button.active {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.app-shell .replay-stage .player-host .switch .label {
+  color: var(--text-primary);
 }
 
 .timeline-panel {

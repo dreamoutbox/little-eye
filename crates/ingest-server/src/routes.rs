@@ -159,12 +159,16 @@ async fn healthz() -> (StatusCode, Json<serde_json::Value>) {
 
 fn build_cors_layer(origins: &CorsOrigins) -> CorsLayer {
     let allow_origin = match origins {
-        CorsOrigins::Any => AllowOrigin::any(),
+        // navigator.sendBeacon always sends requests with credentials: 'include', which
+        // browsers reject when Access-Control-Allow-Origin is '*'; mirroring the Origin
+        // header satisfies credentialed preflight/POST checks from arbitrary origins.
+        CorsOrigins::Any => AllowOrigin::mirror_request(),
         CorsOrigins::AllowList(values) => AllowOrigin::list(values.clone()),
     };
 
     CorsLayer::new()
         .allow_origin(allow_origin)
+        .allow_credentials(true)
         .allow_methods([Method::POST, Method::GET, Method::OPTIONS])
         .allow_headers([header::CONTENT_TYPE])
 }

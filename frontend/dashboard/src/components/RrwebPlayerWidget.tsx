@@ -7,7 +7,10 @@ type PlayerEventsProp = ConstructorParameters<typeof rrwebPlayer>[0]['props']['e
 
 const PLAYER_TIME_UPDATE_EVENT = 'ui-update-current-time';
 const DEFAULT_PLAYER_WIDTH = 900;
-const DEFAULT_PLAYER_HEIGHT = 560;
+const MIN_PLAYER_HEIGHT = 420;
+const MAX_PLAYER_HEIGHT = 720;
+const ASPECT_RATIO_HEIGHT = 9;
+const ASPECT_RATIO_WIDTH = 16;
 
 /**
  * Props for `RrwebPlayerWidget`.
@@ -59,12 +62,13 @@ export const RrwebPlayerWidget = forwardRef<RrwebPlayerHandle, RrwebPlayerWidget
       }
 
       target.innerHTML = '';
+      const initialSize = computePlayerDimensions(target.clientWidth);
       const player = new rrwebPlayer({
         target,
         props: {
           events: events as PlayerEventsProp,
-          width: DEFAULT_PLAYER_WIDTH,
-          height: DEFAULT_PLAYER_HEIGHT,
+          width: initialSize.width,
+          height: initialSize.height,
           autoPlay: false,
           showController: true,
         },
@@ -78,7 +82,10 @@ export const RrwebPlayerWidget = forwardRef<RrwebPlayerHandle, RrwebPlayerWidget
         }
       });
 
+      const resizeObserver = observeContainerResize(target, player);
+
       return () => {
+        resizeObserver?.disconnect();
         destroyPlayer(player, target);
         playerRef.current = null;
       };
@@ -107,6 +114,42 @@ function extractTimeOffsetMs(detail: unknown): number | null {
     }
   }
   return null;
+}
+
+function computePlayerDimensions(containerWidth: number): { width: number; height: number } {
+  const width = containerWidth > 0 ? Math.floor(containerWidth) : DEFAULT_PLAYER_WIDTH;
+  const proportionalHeight = Math.round((width * ASPECT_RATIO_HEIGHT) / ASPECT_RATIO_WIDTH);
+  const height = Math.min(MAX_PLAYER_HEIGHT, Math.max(MIN_PLAYER_HEIGHT, proportionalHeight));
+  return { width, height };
+}
+
+function observeContainerResize(
+  target: HTMLDivElement,
+  player: rrwebPlayer,
+): ResizeObserver | null {
+  if (typeof ResizeObserver === 'undefined') {
+    return null;
+  }
+
+  let lastWidth = Math.floor(target.clientWidth);
+  const observer = new ResizeObserver((entries) => {
+    const entry = entries[0];
+    const measuredWidth = entry ? Math.floor(entry.contentRect.width) : Math.floor(target.clientWidth);
+    if (measuredWidth <= 0 || measuredWidth === lastWidth) {
+      return;
+    }
+
+    lastWidth = measuredWidth;
+    const nextSize = computePlayerDimensions(measuredWidth);
+    const configurable = player as unknown as {
+      $set?: (props: { width: number; height: number }) => void;
+    };
+    configurable.$set?.(nextSize);
+    player.triggerResize();
+  });
+
+  observer.observe(target);
+  return observer;
 }
 
 function destroyPlayer(player: rrwebPlayer, container: HTMLDivElement): void {

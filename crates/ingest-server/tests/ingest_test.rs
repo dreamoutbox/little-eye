@@ -419,3 +419,70 @@ async fn rate_limiting_blocks_exceeding_ip_without_affecting_other_ips() {
     .await;
     assert_eq!(health_status, StatusCode::OK);
 }
+
+#[tokio::test]
+async fn cors_echoes_origin_and_allows_credentials_for_send_beacon() {
+    let publisher = Arc::new(RecordingPublisher::default());
+    let app = build_router(AppState::new(publisher, base_config()));
+
+    let preflight = Request::builder()
+        .method(Method::OPTIONS)
+        .uri("/v1/trace")
+        .header(header::ORIGIN, "http://localhost:5175")
+        .header(header::ACCESS_CONTROL_REQUEST_METHOD, "POST")
+        .header(header::ACCESS_CONTROL_REQUEST_HEADERS, "content-type")
+        .body(Body::empty())
+        .unwrap();
+
+    let preflight_res = app.clone().oneshot(preflight).await.unwrap();
+    assert_eq!(preflight_res.status(), StatusCode::OK);
+    assert_eq!(
+        preflight_res
+            .headers()
+            .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+            .and_then(|v| v.to_str().ok()),
+        Some("http://localhost:5175")
+    );
+    assert_eq!(
+        preflight_res
+            .headers()
+            .get(header::ACCESS_CONTROL_ALLOW_CREDENTIALS)
+            .and_then(|v| v.to_str().ok()),
+        Some("true")
+    );
+
+    let post_body = json!({
+        "session_id": Uuid::new_v4(),
+        "anon_id": "anon-cors",
+        "events": [sample_event(1, 16)]
+    })
+    .to_string();
+
+    let mut post_req = Request::builder()
+        .method(Method::POST)
+        .uri("/v1/trace")
+        .header(header::ORIGIN, "http://localhost:5175")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(post_body))
+        .unwrap();
+    post_req
+        .extensions_mut()
+        .insert(ConnectInfo(SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 45_001)));
+
+    let post_res = app.oneshot(post_req).await.unwrap();
+    assert_eq!(post_res.status(), StatusCode::ACCEPTED);
+    assert_eq!(
+        post_res
+            .headers()
+            .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+            .and_then(|v| v.to_str().ok()),
+        Some("http://localhost:5175")
+    );
+    assert_eq!(
+        post_res
+            .headers()
+            .get(header::ACCESS_CONTROL_ALLOW_CREDENTIALS)
+            .and_then(|v| v.to_str().ok()),
+        Some("true")
+    );
+}
