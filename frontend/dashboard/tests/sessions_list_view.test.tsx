@@ -59,9 +59,52 @@ describe('SessionsListView', () => {
     );
 
     expect(await screen.findByText('user-alice')).toBeInTheDocument();
+    expect(screen.getByText('11111111-1111-1111-1111-111111111111')).toBeInTheDocument();
+    expect(screen.getByText('22222222-2222-2222-2222-222222222222')).toBeInTheDocument();
+    expect(screen.getByText('anon-alpha-1234567890')).toBeInTheDocument();
+    expect(screen.getByText('abcdefgh999988887777')).toBeInTheDocument();
 
     const fallbackCell = screen.getByText('abcdefgh...');
     expect(fallbackCell).toHaveAttribute('title', 'abcdefgh999988887777');
+  });
+
+  it('submits search input to apiClient.listSessions', async () => {
+    const sessions = createSampleSessions();
+    const listSessions = vi.fn().mockResolvedValue({
+      items: sessions,
+      page: 1,
+      page_size: 20,
+      total: sessions.length,
+    });
+    const apiClient = {
+      listSessions,
+      deleteSession: vi.fn(),
+    } as unknown as DashboardApiClient;
+
+    render(
+      <SessionsListView
+        apiClient={apiClient}
+        onSelectSession={vi.fn()}
+        onUnauthorized={vi.fn()}
+      />,
+    );
+
+    await screen.findByText('user-alice');
+
+    const searchBox = screen.getByRole('searchbox', { name: 'Search sessions' });
+    fireEvent.change(searchBox, { target: { value: '11111111' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+
+    await waitFor(() => {
+      expect(listSessions).toHaveBeenLastCalledWith({
+        page: 1,
+        page_size: 20,
+        from: undefined,
+        to: undefined,
+        has_errors: undefined,
+        search: '11111111',
+      });
+    });
   });
 
   it('requires confirmation before deleting a session and reloads upon confirmation', async () => {

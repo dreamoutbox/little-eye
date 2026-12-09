@@ -53,12 +53,6 @@ export function SettingsView({ settings, onSave, authErrorMessage }: SettingsVie
 
   return (
     <section className="settings-view">
-      <div className="alert alert-warning" role="note">
-        <strong>Dev-grade authentication only:</strong> Static <code>X-API-Key</code> auth uses a
-        single shared secret stored in browser <code>localStorage</code> with no per-user keys or
-        rotation. Replace with real authentication before any non-local or production deployment.
-      </div>
-
       {authErrorMessage ? (
         <div className="alert alert-error" role="alert">
           {authErrorMessage}

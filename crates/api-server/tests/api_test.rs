@@ -42,6 +42,13 @@ impl SessionRepository for MockSessionRepository {
     fn list_sessions<'a>(&'a self, query: &'a SessionsQuery) -> RepoFuture<'a, SessionsResponse> {
         Box::pin(async move {
             let guard = self.sessions.lock().await;
+            let search_lower = query
+                .search
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_lowercase);
+
             let mut matching: Vec<SessionSummary> = guard
                 .iter()
                 .filter(|item| !item.deleted)
@@ -56,6 +63,10 @@ impl SessionRepository for MockSessionRepository {
                 .filter(|item| match query.has_errors {
                     Some(true) => item.summary.error_count > 0,
                     Some(false) => item.summary.error_count == 0,
+                    None => true,
+                })
+                .filter(|item| match search_lower.as_deref() {
+                    Some(term) => matches_search(&item.summary, term),
                     None => true,
                 })
                 .map(|item| item.summary.clone())
@@ -431,6 +442,48 @@ async fn list_sessions_pagination_and_filters() {
 
     let (status, _, _) = send_request(&app, Method::GET, "/v1/sessions?page=abc", &auth).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    let partial_id = &id_2.to_string()[..8];
+    let (status, _, by_session) = send_request(
+        &app,
+        Method::GET,
+        &format!("/v1/sessions?search={partial_id}"),
+        &auth,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(by_session["total"], 1);
+    assert_eq!(by_session["items"][0]["session_id"], id_2.to_string());
+
+    let (status, _, by_user) =
+        send_request(&app, Method::GET, "/v1/sessions?search=USER-3", &auth).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(by_user["total"], 1);
+    assert_eq!(by_user["items"][0]["session_id"], id_3.to_string());
+
+    let (status, _, by_anon) =
+        send_request(&app, Method::GET, "/v1/sessions?search=anon-1", &auth).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(by_anon["total"], 1);
+    assert_eq!(by_anon["items"][0]["session_id"], id_1.to_string());
+}
+
+fn matches_search(summary: &SessionSummary, term_lower: &str) -> bool {
+    if summary
+        .session_id
+        .to_string()
+        .to_lowercase()
+        .contains(term_lower)
+    {
+        return true;
+    }
+    if summary.anon_id.to_lowercase().contains(term_lower) {
+        return true;
+    }
+    summary
+        .user_id
+        .as_deref()
+        .is_some_and(|user| user.to_lowercase().contains(term_lower))
 }
 
 #[tokio::test]

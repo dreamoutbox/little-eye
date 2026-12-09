@@ -12,4 +12,6 @@ export interface SessionsFilterParams {
   to?: number;
   /** When set, restricts results to sessions with (`true`) or without (`false`) errors. */
   has_errors?: boolean;
+  /** Case-insensitive search string matching `session_id`, `anon_id`, or `user_id`. */
+  search?: string;
 }

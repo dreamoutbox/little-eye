@@ -47,10 +47,15 @@ export function SessionReplayView({
   onUnauthorized,
 }: SessionReplayViewProps) {
   const [events, setEvents] = useState<unknown[]>([]);
+  const [sessionMeta, setSessionMeta] = useState<SessionSummary | null>(initialSession ?? null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [currentOffsetMs, setCurrentOffsetMs] = useState<number>(0);
   const playerHandleRef = useRef<RrwebPlayerHandle | null>(null);
+
+  useEffect(() => {
+    setSessionMeta(initialSession ?? null);
+  }, [initialSession]);
 
   useEffect(() => {
     let isCancelled = false;
@@ -58,13 +63,23 @@ export function SessionReplayView({
     setErrorMessage(null);
     setCurrentOffsetMs(0);
 
-    apiClient
-      .getSessionEvents(sessionId)
-      .then((response) => {
+    const eventsPromise = apiClient.getSessionEvents(sessionId);
+    const metaPromise = initialSession
+      ? Promise.resolve<SessionSummary | null>(initialSession)
+      : apiClient
+          .listSessions({ search: sessionId, page_size: 1 })
+          .then((res) => res.items.find((item) => item.session_id === sessionId) ?? null)
+          .catch(() => null);
+
+    Promise.all([eventsPromise, metaPromise])
+      .then(([response, resolvedMeta]) => {
         if (isCancelled) {
           return;
         }
         setEvents(response.events);
+        if (resolvedMeta) {
+          setSessionMeta(resolvedMeta);
+        }
       })
       .catch((error: unknown) => {
         if (isCancelled) {
@@ -86,7 +101,7 @@ export function SessionReplayView({
     return () => {
       isCancelled = true;
     };
-  }, [apiClient, sessionId, onUnauthorized]);
+  }, [apiClient, sessionId, initialSession, onUnauthorized]);
 
   const timelineEntries = useMemo(() => parseTimelineEntries(events), [events]);
 
@@ -95,7 +110,7 @@ export function SessionReplayView({
     playerHandleRef.current?.seekToMs(offsetMs);
   }, []);
 
-  const identityLabel = resolveIdentityLabel(initialSession);
+  const identityLabel = resolveIdentityLabel(sessionMeta);
 
   return (
     <section className="replay-view">
@@ -106,13 +121,13 @@ export function SessionReplayView({
           </button>
           <div className="replay-meta-badges">
             <span className="badge badge-neutral">{events.length} events</span>
-            {initialSession ? (
+            {sessionMeta ? (
               <span
                 className={`badge ${
-                  initialSession.error_count > 0 ? 'badge-error' : 'badge-neutral'
+                  sessionMeta.error_count > 0 ? 'badge-error' : 'badge-neutral'
                 }`}
               >
-                {initialSession.error_count} errors
+                {sessionMeta.error_count} errors
               </span>
             ) : null}
           </div>
@@ -123,27 +138,31 @@ export function SessionReplayView({
             <span className="meta-label">Session</span>
             <code className="meta-value">{sessionId}</code>
           </div>
-          {initialSession ? (
+          {sessionMeta ? (
             <>
               <div>
+                <span className="meta-label">Anon ID</span>
+                <code className="meta-value">{sessionMeta.anon_id}</code>
+              </div>
+              <div>
                 <span className="meta-label">Identity</span>
-                <span className="meta-value" title={initialSession.anon_id}>
+                <span className="meta-value" title={sessionMeta.anon_id}>
                   {identityLabel}
                 </span>
               </div>
               <div>
                 <span className="meta-label">Started</span>
-                <span className="meta-value">{formatTimestamp(initialSession.started_at)}</span>
+                <span className="meta-value">{formatTimestamp(sessionMeta.started_at)}</span>
               </div>
               <div>
                 <span className="meta-label">Duration</span>
                 <span className="meta-value">
-                  {formatDurationMs(initialSession.started_at, initialSession.ended_at)}
+                  {formatDurationMs(sessionMeta.started_at, sessionMeta.ended_at)}
                 </span>
               </div>
               <div className="meta-url">
                 <span className="meta-label">URL</span>
-                <span className="meta-value">{initialSession.url || '-'}</span>
+                <span className="meta-value">{sessionMeta.url || '-'}</span>
               </div>
             </>
           ) : null}

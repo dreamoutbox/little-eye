@@ -49,6 +49,7 @@ export function SessionsListView({
   const [total, setTotal] = useState<number>(0);
   const [fromInput, setFromInput] = useState<string>('');
   const [toInput, setToInput] = useState<string>('');
+  const [searchInput, setSearchInput] = useState<string>('');
   const [hasErrorsOnly, setHasErrorsOnly] = useState<boolean>(false);
   const [appliedFilters, setAppliedFilters] = useState<SessionsFilterParams>({});
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -85,10 +86,12 @@ export function SessionsListView({
 
   const handleApplyFilters = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const trimmedSearch = searchInput.trim();
     const nextFilters: SessionsFilterParams = {
       from: dateInputToUtcStartMs(fromInput),
       to: dateInputToUtcEndMs(toInput),
       has_errors: hasErrorsOnly ? true : undefined,
+      search: trimmedSearch.length > 0 ? trimmedSearch : undefined,
     };
     setPage(FIRST_PAGE);
     setAppliedFilters(nextFilters);
@@ -97,6 +100,7 @@ export function SessionsListView({
   const handleClearFilters = () => {
     setFromInput('');
     setToInput('');
+    setSearchInput('');
     setHasErrorsOnly(false);
     setPage(FIRST_PAGE);
     setAppliedFilters({});
@@ -135,6 +139,17 @@ export function SessionsListView({
   return (
     <section className="sessions-view">
       <form className="card filter-bar" onSubmit={handleApplyFilters}>
+        <label className="field-group search-field">
+          <span>Search</span>
+          <input
+            type="search"
+            aria-label="Search sessions"
+            placeholder="Search user, anon ID, or session ID"
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
+          />
+        </label>
+
         <label className="field-group">
           <span>From (UTC)</span>
           <input
@@ -195,6 +210,8 @@ export function SessionsListView({
             <table className="data-table">
               <thead>
                 <tr>
+                  <th>Session ID</th>
+                  <th>Anon ID</th>
                   <th>User / Visitor</th>
                   <th>Started</th>
                   <th>Duration</th>
@@ -218,6 +235,16 @@ export function SessionsListView({
                       className="clickable-row"
                       onClick={() => onSelectSession(session)}
                     >
+                      <td>
+                        <code className="session-id-cell" title={session.session_id}>
+                          {session.session_id}
+                        </code>
+                      </td>
+                      <td>
+                        <code className="session-id-cell" title={session.anon_id}>
+                          {session.anon_id}
+                        </code>
+                      </td>
                       <td>
                         <span
                           className={`identity-cell ${hasUserId ? 'is-identified' : 'is-anonymous'}`}

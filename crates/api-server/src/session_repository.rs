@@ -123,20 +123,17 @@ impl SessionRepository for ClickHouseSessionRepository {
             let offset = u64::from(page - 1) * u64::from(page_size);
 
             let (having_clause, bound_timestamps) = build_sessions_having_clause(query);
+            let search_term = normalized_search(query);
+            let source_sql = build_sessions_source_sql(&having_clause, search_term.is_some());
 
-            let count_sql = format!(
-                "SELECT count() AS count \
-                 FROM ( \
-                     SELECT session_id \
-                     FROM sessions \
-                     GROUP BY session_id \
-                     HAVING {having_clause} \
-                 )"
-            );
-            let count_row: CountRow =
-                bind_timestamps(self.client.query(&count_sql), &bound_timestamps)
-                    .fetch_one()
-                    .await?;
+            let count_sql = format!("SELECT count() AS count {source_sql}");
+            let count_row: CountRow = bind_session_filters(
+                self.client.query(&count_sql),
+                &bound_timestamps,
+                search_term.as_deref(),
+            )
+            .fetch_one()
+            .await?;
             let total = count_row.count;
 
             if total == 0 {
@@ -160,37 +157,20 @@ impl SessionRepository for ClickHouseSessionRepository {
                      s.ip_address AS ip_address, \
                      s.event_count AS event_count, \
                      s.error_count AS error_count \
-                 FROM ( \
-                     SELECT \
-                         session_id, \
-                         argMax(anon_id, updated_at) AS anon_id, \
-                         argMax(user_id, updated_at) AS session_user_id, \
-                         toUnixTimestamp64Milli(min(started_at)) AS started_at_ms, \
-                         toUnixTimestamp64Milli(max(ended_at)) AS ended_at_ms, \
-                         argMax(url, updated_at) AS url, \
-                         argMax(user_agent, updated_at) AS user_agent, \
-                         argMax(ip_address, updated_at) AS ip_address, \
-                         sum(event_count) AS event_count, \
-                         sum(error_count) AS error_count \
-                     FROM sessions \
-                     GROUP BY session_id \
-                     HAVING {having_clause} \
-                 ) AS s \
-                 LEFT JOIN ( \
-                     SELECT anon_id, argMax(user_id, updated_at) AS identity_user_id \
-                     FROM identities \
-                     GROUP BY anon_id \
-                 ) AS i ON s.anon_id = i.anon_id \
+                 {source_sql} \
                  ORDER BY s.started_at_ms DESC, s.session_id DESC \
                  LIMIT ? OFFSET ?"
             );
 
-            let rows: Vec<SessionListRow> =
-                bind_timestamps(self.client.query(&list_sql), &bound_timestamps)
-                    .bind(u64::from(page_size))
-                    .bind(offset)
-                    .fetch_all()
-                    .await?;
+            let rows: Vec<SessionListRow> = bind_session_filters(
+                self.client.query(&list_sql),
+                &bound_timestamps,
+                search_term.as_deref(),
+            )
+            .bind(u64::from(page_size))
+            .bind(offset)
+            .fetch_all()
+            .await?;
 
             let items = rows.into_iter().map(SessionListRow::into_summary).collect();
             Ok(SessionsResponse {
@@ -363,12 +343,61 @@ fn build_sessions_having_clause(query: &SessionsQuery) -> (String, Vec<i64>) {
     (clauses.join(" AND "), timestamps)
 }
 
-fn bind_timestamps(
+fn normalized_search(query: &SessionsQuery) -> Option<String> {
+    query
+        .search
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned)
+}
+
+fn build_sessions_source_sql(having_clause: &str, has_search: bool) -> String {
+    let where_clause = if has_search {
+        " WHERE ( \
+              positionCaseInsensitive(toString(s.session_id), ?) > 0 \
+              OR positionCaseInsensitive(s.anon_id, ?) > 0 \
+              OR positionCaseInsensitive(coalesce(nullIf(i.identity_user_id, ''), nullIf(s.session_user_id, ''), ''), ?) > 0 \
+          )"
+    } else {
+        ""
+    };
+
+    format!(
+        "FROM ( \
+             SELECT \
+                 session_id, \
+                 argMax(anon_id, updated_at) AS anon_id, \
+                 argMax(user_id, updated_at) AS session_user_id, \
+                 toUnixTimestamp64Milli(min(started_at)) AS started_at_ms, \
+                 toUnixTimestamp64Milli(max(ended_at)) AS ended_at_ms, \
+                 argMax(url, updated_at) AS url, \
+                 argMax(user_agent, updated_at) AS user_agent, \
+                 argMax(ip_address, updated_at) AS ip_address, \
+                 sum(event_count) AS event_count, \
+                 sum(error_count) AS error_count \
+             FROM sessions \
+             GROUP BY session_id \
+             HAVING {having_clause} \
+         ) AS s \
+         LEFT JOIN ( \
+             SELECT anon_id, argMax(user_id, updated_at) AS identity_user_id \
+             FROM identities \
+             GROUP BY anon_id \
+         ) AS i ON s.anon_id = i.anon_id{where_clause}"
+    )
+}
+
+fn bind_session_filters(
     mut query: clickhouse::query::Query,
     timestamps: &[i64],
+    search_term: Option<&str>,
 ) -> clickhouse::query::Query {
     for &value in timestamps {
         query = query.bind(value);
+    }
+    if let Some(term) = search_term {
+        query = query.bind(term).bind(term).bind(term);
     }
     query
 }

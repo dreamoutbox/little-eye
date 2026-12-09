@@ -26,6 +26,7 @@ describe('DashboardApiClient', () => {
       from: 1000,
       to: 2000,
       has_errors: true,
+      search: ' d80f6c61 ',
     });
 
     expect(result.page).toBe(2);
@@ -33,7 +34,7 @@ describe('DashboardApiClient', () => {
 
     const [requestUrl, requestInit] = mockFetch.mock.calls[0];
     expect(requestUrl).toBe(
-      'http://localhost:3002/v1/sessions?page=2&page_size=20&from=1000&to=2000&has_errors=true',
+      'http://localhost:3002/v1/sessions?page=2&page_size=20&from=1000&to=2000&has_errors=true&search=d80f6c61',
     );
     const headers = new Headers(requestInit?.headers);
     expect(headers.get(HEADER_API_KEY)).toBe('secret-key-123');

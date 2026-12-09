@@ -1,10 +1,15 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DashboardApiClient } from './api_client';
 import { SessionReplayView } from './components/SessionReplayView';
 import { SessionsListView } from './components/SessionsListView';
 import { SettingsView } from './components/SettingsView';
 import { StatsSummaryView } from './components/StatsSummaryView';
 import { DashboardTab } from './enums/dashboard_tab';
+import {
+  buildSessionPathname,
+  parseSessionIdFromPathname,
+  ROOT_PATHNAME,
+} from './session_route';
 import { loadDashboardSettings, saveDashboardSettings } from './settings_storage';
 import type { DashboardSettings } from './types/dashboard_settings';
 import type { SessionSummary } from './types/session_summary';
@@ -17,7 +22,7 @@ const TAB_ITEMS: ReadonlyArray<{ tab: DashboardTab; label: string }> = [
 
 /**
  * Root dashboard shell coordinating navigation tabs, API client settings,
- * session selection for replay, and `401 Unauthorized` prompts.
+ * direct `/<session-id>` URL routing for replay, and `401 Unauthorized` prompts.
  *
  * @example
  * ```tsx
@@ -29,7 +34,10 @@ export function App() {
   const [activeTab, setActiveTab] = useState<DashboardTab>(() =>
     loadDashboardSettings().apiKey.length > 0 ? DashboardTab.Sessions : DashboardTab.Settings,
   );
-  const [selectedSession, setSelectedSession] = useState<SessionSummary | null>(null);
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(() =>
+    parseSessionIdFromPathname(window.location.pathname),
+  );
+  const [selectedSessionMeta, setSelectedSessionMeta] = useState<SessionSummary | null>(null);
   const [authErrorMessage, setAuthErrorMessage] = useState<string | null>(null);
 
   const apiClient = useMemo(
@@ -37,23 +45,67 @@ export function App() {
     [settings.apiBaseUrl, settings.apiKey],
   );
 
+  useEffect(() => {
+    const handlePopState = () => {
+      const routeSessionId = parseSessionIdFromPathname(window.location.pathname);
+      setSelectedSessionId(routeSessionId);
+      setSelectedSessionMeta(null);
+      if (routeSessionId) {
+        setActiveTab(DashboardTab.Sessions);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
   const handleUnauthorized = useCallback(() => {
     setAuthErrorMessage(
       'API server rejected the request (401 Unauthorized). Check your X-API-Key below.',
     );
-    setSelectedSession(null);
     setActiveTab(DashboardTab.Settings);
   }, []);
 
-  const handleSaveSettings = useCallback((nextSettings: DashboardSettings) => {
-    const persisted = saveDashboardSettings(nextSettings);
-    setSettings(persisted);
-    setAuthErrorMessage(null);
+  const handleSaveSettings = useCallback(
+    (nextSettings: DashboardSettings) => {
+      const persisted = saveDashboardSettings(nextSettings);
+      setSettings(persisted);
+      setAuthErrorMessage(null);
+
+      const pendingSessionId =
+        selectedSessionId ?? parseSessionIdFromPathname(window.location.pathname);
+      if (pendingSessionId && persisted.apiKey.trim().length > 0) {
+        setSelectedSessionId(pendingSessionId);
+        setActiveTab(DashboardTab.Sessions);
+      }
+    },
+    [selectedSessionId],
+  );
+
+  const handleSelectSession = useCallback((session: SessionSummary) => {
+    setSelectedSessionId(session.session_id);
+    setSelectedSessionMeta(session);
+    setActiveTab(DashboardTab.Sessions);
+
+    const nextPath = buildSessionPathname(session.session_id);
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState(null, '', nextPath);
+    }
+  }, []);
+
+  const handleBackToSessions = useCallback(() => {
+    setSelectedSessionId(null);
+    setSelectedSessionMeta(null);
+    if (window.location.pathname !== ROOT_PATHNAME) {
+      window.history.pushState(null, '', ROOT_PATHNAME);
+    }
   }, []);
 
   const handleSelectTab = (tab: DashboardTab) => {
-    if (tab === DashboardTab.Sessions) {
-      setSelectedSession(null);
+    setSelectedSessionId(null);
+    setSelectedSessionMeta(null);
+    if (window.location.pathname !== ROOT_PATHNAME) {
+      window.history.pushState(null, '', ROOT_PATHNAME);
     }
     setActiveTab(tab);
   };
@@ -108,20 +160,20 @@ export function App() {
           </div>
         ) : null}
 
-        {activeTab === DashboardTab.Sessions && selectedSession ? (
+        {activeTab === DashboardTab.Sessions && selectedSessionId ? (
           <SessionReplayView
             apiClient={apiClient}
-            sessionId={selectedSession.session_id}
-            initialSession={selectedSession}
-            onBack={() => setSelectedSession(null)}
+            sessionId={selectedSessionId}
+            initialSession={selectedSessionMeta}
+            onBack={handleBackToSessions}
             onUnauthorized={handleUnauthorized}
           />
         ) : null}
 
-        {activeTab === DashboardTab.Sessions && !selectedSession ? (
+        {activeTab === DashboardTab.Sessions && !selectedSessionId ? (
           <SessionsListView
             apiClient={apiClient}
-            onSelectSession={setSelectedSession}
+            onSelectSession={handleSelectSession}
             onUnauthorized={handleUnauthorized}
           />
         ) : null}

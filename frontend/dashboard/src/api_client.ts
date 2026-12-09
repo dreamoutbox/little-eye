@@ -128,6 +128,10 @@ function buildSessionsQueryString(params: SessionsFilterParams): string {
   if (params.has_errors !== undefined) {
     searchParams.set('has_errors', String(params.has_errors));
   }
+  const trimmedSearch = params.search?.trim();
+  if (trimmedSearch) {
+    searchParams.set('search', trimmedSearch);
+  }
   return searchParams.toString();
 }
 

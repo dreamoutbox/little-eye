@@ -13,4 +13,6 @@ pub struct SessionsQuery {
     pub to: Option<i64>,
     /// Optional filter requiring sessions with (`true`) or without (`false`) errors.
     pub has_errors: Option<bool>,
+    /// Case-insensitive substring matched against `session_id`, `anon_id`, or resolved `user_id`.
+    pub search: Option<String>,
 }
