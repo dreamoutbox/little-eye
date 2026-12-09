@@ -114,16 +114,16 @@ little-eye/
 
 ---
 
-### Phase 4: trace-consumer (bulk Kafka consumer -> ClickHouse) [STATUS: TODO]
+### Phase 4: trace-consumer (bulk Kafka consumer -> ClickHouse) [STATUS: DONE]
 - Goal: Consumer batches messages by size/time, bulk-inserts into ClickHouse, commits offsets only after successful write.
 - Tasks:
-  - [ ] Kafka consumer setup (`rdkafka` `StreamConsumer`), `enable.auto.commit=false`
-  - [ ] Batch accumulator: flush on `N` messages OR `interval` elapsed (`tokio::select!` with `tokio::time::interval`), per earlier design
-  - [ ] ClickHouse bulk insert via `clickhouse` crate (native batch insert API, not row-by-row)
-  - [ ] Route `IdentifyEvent` messages to the `identities` table (insert, not update — `ReplacingMergeTree` handles de-dup on merge) separately from the `trace_events` bulk insert path
-  - [ ] Manual offset commit after confirmed successful insert; on insert failure, log + retry (do not commit, do not drop)
-  - [ ] Graceful shutdown: flush in-flight batch on SIGTERM before exit
-  - [ ] Dockerfile for `trace-consumer`
+  - [x] Kafka consumer setup (`rdkafka` `StreamConsumer`), `enable.auto.commit=false`
+  - [x] Batch accumulator: flush on `N` messages OR `interval` elapsed (`tokio::select!` with `tokio::time::interval`), per earlier design
+  - [x] ClickHouse bulk insert via `clickhouse` crate (native batch insert API, not row-by-row)
+  - [x] Route `IdentifyEvent` messages to the `identities` table (insert, not update — `ReplacingMergeTree` handles de-dup on merge) separately from the `trace_events` bulk insert path
+  - [x] Manual offset commit after confirmed successful insert; on insert failure, log + retry (do not commit, do not drop)
+  - [x] Graceful shutdown: flush in-flight batch on SIGTERM before exit
+  - [x] Dockerfile for `trace-consumer`
 - Done when: Posting events through `ingest-server` results in rows appearing in ClickHouse `trace_events` within the flush interval; killing/restarting consumer does not duplicate or lose committed data under normal test.
 
 ---
