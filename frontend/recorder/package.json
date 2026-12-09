@@ -1,0 +1,36 @@
+{
+  "name": "@little-eye/recorder",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Framework-agnostic rrweb trace recorder for little-eye",
+  "main": "./dist/recorder.cjs.js",
+  "module": "./dist/recorder.esm.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/recorder.esm.js",
+      "require": "./dist/recorder.cjs.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "rrweb": "^2.4.0"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^26.0.0",
+    "jsdom": "^31.0.0",
+    "tsup": "^9.0.0",
+    "typescript": "^5.8.0",
+    "vitest": "^5.1.2"
+  }
+}
