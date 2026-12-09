@@ -171,17 +171,17 @@ little-eye/
 
 ---
 
-### Phase 8: React admin/dev dashboard + replay [STATUS: TODO]
+### Phase 8: React admin/dev dashboard + replay [STATUS: DONE]
 - Goal: React app listing sessions and replaying one via rrweb-player, backed by `api-server`.
 - Tasks:
-  - [ ] Scaffold `frontend/dashboard` (Vite + React + TS)
-  - [ ] Sessions list view: table from `GET /v1/sessions`, pagination, basic filters (date range, has-errors); shows `user_id` when known, else falls back to showing `anon_id` (truncated) so anonymous sessions are still distinguishable from each other
-  - [ ] Session detail/replay view: fetch `GET /v1/sessions/:id/events`, feed into `rrweb-player` component
-  - [ ] Console/network side panel synced to replay playback time (read the custom event types emitted in Phase 7)
-  - [ ] Basic summary/stats page using `GET /v1/stats/summary`
-  - [ ] Delete-session action wired to `DELETE /v1/sessions/:id`, with confirm prompt
-  - [ ] API key handling: simple settings screen to input/store the key (localStorage), attached as `X-API-Key` on every request — dev-grade only, flag for real auth before any non-local deploy
-  - [ ] Dockerize dashboard (static build, nginx) and add to docker-compose (optional at this stage — can also run via `npm run dev` locally)
+  - [x] Scaffold `frontend/dashboard` (Vite + React + TS)
+  - [x] Sessions list view: table from `GET /v1/sessions`, pagination, basic filters (date range, has-errors); shows `user_id` when known, else falls back to showing `anon_id` (truncated) so anonymous sessions are still distinguishable from each other
+  - [x] Session detail/replay view: fetch `GET /v1/sessions/:id/events`, feed into `rrweb-player` component
+  - [x] Console/network side panel synced to replay playback time (read the custom event types emitted in Phase 7)
+  - [x] Basic summary/stats page using `GET /v1/stats/summary`
+  - [x] Delete-session action wired to `DELETE /v1/sessions/:id`, with confirm prompt
+  - [x] API key handling: simple settings screen to input/store the key (localStorage), attached as `X-API-Key` on every request — dev-grade only, flag for real auth before any non-local deploy
+  - [x] Dockerize dashboard (static build, nginx) and add to docker-compose (optional at this stage — can also run via `npm run dev` locally)
 - Done when: Opening the dashboard, selecting a session recorded from a test app (Phase 9), and clicking "replay" visually reconstructs that session's DOM interactions with console/network panel in sync.
 
 ---
