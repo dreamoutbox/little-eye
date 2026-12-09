@@ -154,19 +154,19 @@ little-eye/
 
 ---
 
-### Phase 7: Frontend recorder core (framework-agnostic, rrweb-based) [STATUS: TODO]
+### Phase 7: Frontend recorder core (framework-agnostic, rrweb-based) [STATUS: DONE]
 - Goal: One TS package wrapping `rrweb.record()`, batching events, POSTing to `ingest-server`, built to ESM/CJS/IIFE.
 - Tasks:
-  - [ ] `frontend/recorder` package: add `rrweb` as dependency
-  - [ ] `TraceRecorder` class: wraps `rrweb.record({ emit })`, buffers emitted events, exposes `start()`/`stop()`
-  - [ ] Batching logic: flush buffer to `ingest-server` via `fetch` on size/time threshold, final flush via `navigator.sendBeacon` on `visibilitychange`/`beforeunload`
-  - [ ] Console/network capture: patch `console.*` and `fetch`/`XHR`, emit via rrweb's `record.addCustomEvent(tag, payload)` API — this routes them through the same `emit` callback as DOM/mutation events, so rrweb itself timestamps and orders everything on one timeline (no separate stream to reconcile)
-  - [ ] `anon_id` generation: random UUID on first load, persisted in `localStorage` (not `sessionStorage` — must survive across sessions/tabs to track the same returning anonymous visitor), read-or-create on every init
-  - [ ] Config: `endpoint`, `session_id` generation (UUID, persisted in sessionStorage so a page reload continues the same session), sampling/mask options passthrough to rrweb
-  - [ ] `identify(userId)` method: sets `user_id` for all subsequent batches in-memory, and immediately emits one `IdentifyEvent` (`{ anon_id, user_id }`) so the backend can alias historical `anon_id` activity to the real user — e.g. `if (user) { recorder.identify(user.id) }` called post-login
-  - [ ] Every outgoing batch always carries `anon_id`; carries `user_id` only after `identify()` has been called
-  - [ ] Build tooling: `tsup` config producing `recorder.esm.js`, `recorder.cjs.js`, `recorder.global.js` (IIFE, `window.TraceRecorder`)
-  - [ ] Package README with both import styles (ESM import vs `<script src>`)
+  - [x] `frontend/recorder` package: add `rrweb` as dependency
+  - [x] `TraceRecorder` class: wraps `rrweb.record({ emit })`, buffers emitted events, exposes `start()`/`stop()`
+  - [x] Batching logic: flush buffer to `ingest-server` via `fetch` on size/time threshold, final flush via `navigator.sendBeacon` on `visibilitychange`/`beforeunload`
+  - [x] Console/network capture: patch `console.*` and `fetch`/`XHR`, emit via rrweb's `record.addCustomEvent(tag, payload)` API — this routes them through the same `emit` callback as DOM/mutation events, so rrweb itself timestamps and orders everything on one timeline (no separate stream to reconcile)
+  - [x] `anon_id` generation: random UUID on first load, persisted in `localStorage` (not `sessionStorage` — must survive across sessions/tabs to track the same returning anonymous visitor), read-or-create on every init
+  - [x] Config: `endpoint`, `session_id` generation (UUID, persisted in sessionStorage so a page reload continues the same session), sampling/mask options passthrough to rrweb
+  - [x] `identify(userId)` method: sets `user_id` for all subsequent batches in-memory, and immediately emits one `IdentifyEvent` (`{ anon_id, user_id }`) so the backend can alias historical `anon_id` activity to the real user — e.g. `if (user) { recorder.identify(user.id) }` called post-login
+  - [x] Every outgoing batch always carries `anon_id`; carries `user_id` only after `identify()` has been called
+  - [x] Build tooling: `tsup` config producing `recorder.esm.js`, `recorder.cjs.js`, `recorder.global.js` (IIFE, `window.TraceRecorder`)
+  - [x] Package README with both import styles (ESM import vs `<script src>`)
 - Done when: Loading the IIFE build via `<script>` on a blank HTML page and calling `TraceRecorder.init({endpoint}).start()` results in trace events reaching ClickHouse end-to-end, tagged with a stable `anon_id` that persists across a page reload; calling `.identify('user-123')` produces a row in the `identities` table linking that `anon_id` to the user.
 
 ---
