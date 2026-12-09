@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Little Eye - Static Todo</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="app-header">
+        <div>
+          <h1>Static Todo</h1>
+          <p class="subtitle">IIFE TraceRecorder validation app</p>
+        </div>
+        <div class="identity-meta">
+          <span class="badge">User: <strong id="current-user">Anonymous</strong></span>
+          <span class="meta-line">Session: <code id="session-id">-</code></span>
+          <span class="meta-line">Anon: <code id="anon-id">-</code></span>
+        </div>
+      </header>
+
+      <section class="card" aria-labelledby="identify-heading">
+        <h2 id="identify-heading">Sign in / Identify</h2>
+        <form id="identify-form" class="inline-form">
+          <label class="sr-only" for="user-id-input">User ID</label>
+          <input
+            id="user-id-input"
+            name="userId"
+            type="text"
+            placeholder="Enter user ID (e.g. user-123)"
+            autocomplete="off"
+          />
+          <button type="submit">Identify</button>
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="todos-heading">
+        <h2 id="todos-heading">Todos</h2>
+        <form id="todo-form" class="inline-form">
+          <label class="sr-only" for="todo-input">New todo</label>
+          <input
+            id="todo-input"
+            name="title"
+            type="text"
+            placeholder="What needs to be done?"
+            autocomplete="off"
+          />
+          <button type="submit">Add Todo</button>
+        </form>
+        <ul id="todo-list" class="todo-list"></ul>
+        <p id="empty-state" class="empty-state">No todos yet. Add one above.</p>
+      </section>
+
+      <section class="card" aria-labelledby="telemetry-heading">
+        <h2 id="telemetry-heading">Telemetry Triggers</h2>
+        <div class="actions-row">
+          <button id="trigger-console-error" type="button" class="secondary">
+            Trigger console.error
+          </button>
+          <button id="trigger-failed-fetch" type="button" class="danger">
+            Trigger failed fetch
+          </button>
+        </div>
+        <p id="action-status" class="status-text" role="status"></p>
+      </section>
+    </main>
+
+    <script src="/recorder.global.js"></script>
+    <script src="/app.js"></script>
+  </body>
+</html>
