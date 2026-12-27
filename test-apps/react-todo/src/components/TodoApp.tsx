@@ -6,8 +6,8 @@ import {
   CONSOLE_ERROR_MESSAGE,
   CONSOLE_ERROR_SOURCE,
   FAILED_FETCH_ENDPOINT,
-  INGEST_ENDPOINT,
 } from '../constants';
+import { resolveIngestEndpoint } from '../runtime_config';
 import type { TodoItem } from '../todo_item';
 
 interface StatusBanner {
@@ -39,7 +39,7 @@ export function TodoApp() {
   });
 
   useEffect(() => {
-    const recorder = TraceRecorder.init({ endpoint: INGEST_ENDPOINT }).start();
+    const recorder = TraceRecorder.init({ endpoint: resolveIngestEndpoint() }).start();
     recorderRef.current = recorder;
     setSessionId(recorder.getSessionId());
     setAnonId(recorder.getAnonId());

@@ -1,0 +1,35 @@
+name: little-eye-clickhouse
+
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:${CLICKHOUSE_VERSION:-24.8}
+    environment:
+      CLICKHOUSE_DB: ${CLICKHOUSE_DATABASE:-little_eye}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - ./clickhouse-init:/docker-entrypoint-initdb.d:ro
+      - ./scripts/clickhouse-healthcheck.sh:/usr/local/bin/clickhouse-healthcheck.sh:ro
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/clickhouse-healthcheck.sh"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 15s
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    restart: unless-stopped
+    networks:
+      - little_eye_net
+
+volumes:
+  clickhouse_data:
+
+networks:
+  little_eye_net:
+    external: true
+    name: ${DOCKER_NETWORK:-little-eye-net}

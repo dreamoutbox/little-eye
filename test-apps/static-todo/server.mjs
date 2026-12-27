@@ -20,6 +20,10 @@ const STATIC_ROUTES = new Map([
   ['/styles.css', { url: new URL('./styles.css', import.meta.url), contentType: MIME_CSS }],
   ['/app.js', { url: new URL('./app.js', import.meta.url), contentType: MIME_JS }],
   [
+    '/runtime-config.js',
+    { url: new URL('./runtime-config.js', import.meta.url), contentType: MIME_JS },
+  ],
+  [
     '/recorder.global.js',
     {
       url: new URL('../../frontend/recorder/dist/recorder.global.js', import.meta.url),

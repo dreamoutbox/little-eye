@@ -1,0 +1,24 @@
+name: little-eye-demo-apps
+
+services:
+  demo-apps:
+    image: ${IMAGE_REGISTRY:?IMAGE_REGISTRY is required}/demo-apps:${IMAGE_TAG:-latest}
+    ports:
+      - "${DEMO_APPS_PORT:-5174}:80"
+    environment:
+      INGEST_ENDPOINT: ${DEMO_APPS_INGEST_ENDPOINT:-/v1/trace}
+      INGEST_UPSTREAM: ${DEMO_APPS_INGEST_UPSTREAM:-http://ingest-server:3001}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+    networks:
+      - little_eye_net
+
+networks:
+  little_eye_net:
+    external: true
+    name: ${DOCKER_NETWORK:-little-eye-net}

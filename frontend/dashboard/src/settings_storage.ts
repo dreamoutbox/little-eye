@@ -1,8 +1,8 @@
 import {
-  DEFAULT_API_BASE_URL,
   STORAGE_API_BASE_URL,
   STORAGE_API_KEY,
 } from './constants';
+import { resolveDefaultApiBaseUrl } from './runtime_config';
 import type { DashboardSettings } from './types/dashboard_settings';
 
 /**
@@ -19,7 +19,7 @@ export function loadDashboardSettings(): DashboardSettings {
   const storedApiKey = safeReadStorage(STORAGE_API_KEY);
 
   return {
-    apiBaseUrl: normalizeApiBaseUrl(storedBaseUrl ?? DEFAULT_API_BASE_URL),
+    apiBaseUrl: normalizeApiBaseUrl(storedBaseUrl ?? resolveDefaultApiBaseUrl()),
     apiKey: storedApiKey?.trim() ?? '',
   };
 }
@@ -54,7 +54,7 @@ export function saveDashboardSettings(settings: DashboardSettings): DashboardSet
  */
 export function normalizeApiBaseUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim().replace(/\/+$/, '');
-  return trimmed.length > 0 ? trimmed : DEFAULT_API_BASE_URL;
+  return trimmed.length > 0 ? trimmed : resolveDefaultApiBaseUrl();
 }
 
 function safeReadStorage(key: string): string | null {

@@ -1,8 +1,21 @@
-const INGEST_ENDPOINT = 'http://localhost:3001/v1/trace';
+const DEFAULT_INGEST_ENDPOINT = 'http://localhost:3001/v1/trace';
 const FAILED_FETCH_PATH = '/api/nonexistent-endpoint';
 const CONSOLE_ERROR_MESSAGE = 'Deliberate static-todo error';
 const CONSOLE_ERROR_SOURCE = 'static-todo';
 const ANONYMOUS_USER_LABEL = 'Anonymous';
+
+/**
+ * Resolves the ingest endpoint from container runtime config, falling back to local dev default.
+ *
+ * @returns Non-empty ingest endpoint URL or path.
+ * @example
+ * const endpoint = resolveIngestEndpoint();
+ */
+function resolveIngestEndpoint() {
+  const configured = window.__LITTLE_EYE_CONFIG__ && window.__LITTLE_EYE_CONFIG__.ingestEndpoint;
+  const trimmed = typeof configured === 'string' ? configured.trim() : '';
+  return trimmed.length > 0 ? trimmed : DEFAULT_INGEST_ENDPOINT;
+}
 
 /** @type {{ id: number; title: string; completed: boolean }[]} */
 let todos = [];
@@ -21,7 +34,7 @@ function initRecorder() {
   if (!window.TraceRecorder || typeof window.TraceRecorder.init !== 'function') {
     return null;
   }
-  return window.TraceRecorder.init({ endpoint: INGEST_ENDPOINT }).start();
+  return window.TraceRecorder.init({ endpoint: resolveIngestEndpoint() }).start();
 }
 
 /**

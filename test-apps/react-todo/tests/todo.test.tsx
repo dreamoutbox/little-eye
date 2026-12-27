@@ -40,6 +40,7 @@ describe('TodoApp', () => {
 
   afterEach(() => {
     cleanup();
+    delete window.__LITTLE_EYE_CONFIG__;
     vi.clearAllMocks();
     vi.restoreAllMocks();
   });
@@ -54,6 +55,14 @@ describe('TodoApp', () => {
 
     unmount();
     expect(mockStop).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses runtime ingestEndpoint override from window.__LITTLE_EYE_CONFIG__', () => {
+    window.__LITTLE_EYE_CONFIG__ = { ingestEndpoint: '/v1/trace' };
+
+    render(<TodoApp />);
+
+    expect(mockInit).toHaveBeenCalledWith({ endpoint: '/v1/trace' });
   });
 
   it('adds, toggles, and deletes todos', () => {

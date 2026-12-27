@@ -1,0 +1,87 @@
+name: little-eye-app
+
+services:
+  ingest-server:
+    image: ${IMAGE_REGISTRY:?IMAGE_REGISTRY is required}/ingest-server:${IMAGE_TAG:-latest}
+    ports:
+      - "${INGEST_PORT:-3001}:3001"
+    environment:
+      BIND_ADDR: 0.0.0.0:3001
+      KAFKA_BROKERS: kafka:29092
+      KAFKA_MAX_MESSAGE_BYTES: ${KAFKA_MESSAGE_MAX_BYTES:-1048576}
+      HTTP_MAX_BODY_BYTES: ${INGEST_HTTP_MAX_BODY_BYTES:-10485760}
+      TRUSTED_PROXIES: ${INGEST_TRUSTED_PROXIES:-}
+      RATE_LIMIT_PER_MIN: ${INGEST_RATE_LIMIT_PER_MIN:-1000}
+      RATE_LIMIT_BURST: ${INGEST_RATE_LIMIT_BURST:-200}
+      CORS_ORIGINS: ${INGEST_CORS_ORIGINS:-*}
+      RUST_LOG: ${RUST_LOG:-info}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3001/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+    networks:
+      - little_eye_net
+
+  trace-consumer:
+    image: ${IMAGE_REGISTRY:?IMAGE_REGISTRY is required}/trace-consumer:${IMAGE_TAG:-latest}
+    environment:
+      KAFKA_BROKERS: kafka:29092
+      KAFKA_GROUP_ID: ${KAFKA_GROUP_ID:-little-eye-trace-consumer}
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_DATABASE: ${CLICKHOUSE_DATABASE:-little_eye}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
+      BATCH_MAX_SIZE: ${CONSUMER_BATCH_MAX_SIZE:-100}
+      FLUSH_INTERVAL_MS: ${CONSUMER_FLUSH_INTERVAL_MS:-2000}
+      RETRY_BACKOFF_MS: ${CONSUMER_RETRY_BACKOFF_MS:-1000}
+      RUST_LOG: ${RUST_LOG:-info}
+    restart: unless-stopped
+    networks:
+      - little_eye_net
+
+  api-server:
+    image: ${IMAGE_REGISTRY:?IMAGE_REGISTRY is required}/api-server:${IMAGE_TAG:-latest}
+    ports:
+      - "${API_PORT:-3002}:3002"
+    environment:
+      BIND_ADDR: 0.0.0.0:3002
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_DATABASE: ${CLICKHOUSE_DATABASE:-little_eye}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
+      API_KEYS: ${API_KEYS:?API_KEYS is required}
+      CORS_ORIGINS: ${API_CORS_ORIGINS:?API_CORS_ORIGINS is required}
+      RUST_LOG: ${RUST_LOG:-info}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3002/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+    networks:
+      - little_eye_net
+
+  dashboard:
+    image: ${IMAGE_REGISTRY:?IMAGE_REGISTRY is required}/dashboard:${IMAGE_TAG:-latest}
+    ports:
+      - "${DASHBOARD_PORT:-3000}:80"
+    environment:
+      API_BASE_URL: ${DASHBOARD_API_BASE_URL:-http://localhost:3002}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+    networks:
+      - little_eye_net
+
+networks:
+  little_eye_net:
+    external: true
+    name: ${DOCKER_NETWORK:-little-eye-net}
