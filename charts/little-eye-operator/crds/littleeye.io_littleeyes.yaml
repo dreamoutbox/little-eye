@@ -1,0 +1,947 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.22.0
+  name: littleeyes.littleeye.io
+spec:
+  group: littleeye.io
+  names:
+    kind: LittleEye
+    listKind: LittleEyeList
+    plural: littleeyes
+    shortNames:
+    - le
+    singular: littleeye
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .status.phase
+      name: Phase
+      type: string
+    - jsonPath: .spec.kafka.brokers
+      name: Kafka
+      type: string
+    - jsonPath: .spec.clickhouse.url
+      name: ClickHouse
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: LittleEye is the Schema for the littleeyes API managing a Little
+          Eye trace stack.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: spec defines the desired state of LittleEye.
+            properties:
+              apiServer:
+                description: ApiServer configures the authenticated session query
+                  API server.
+                properties:
+                  apiKeys:
+                    description: |-
+                      APIKeys provides inline comma-separated API keys for local development only.
+                      Prefer APIKeysSecretRef in production environments.
+                    type: string
+                  apiKeysSecretRef:
+                    description: |-
+                      APIKeysSecretRef references a Secret key containing comma-separated API_KEYS.
+                      Takes precedence over inline APIKeys when set.
+                    properties:
+                      key:
+                        description: The key of the secret to select from.  Must be
+                          a valid secret key.
+                        type: string
+                      name:
+                        default: ""
+                        description: |-
+                          Name of the referent.
+                          This field is effectively required, but due to backwards compatibility is
+                          allowed to be empty. Instances of this type with an empty value here are
+                          almost certainly wrong.
+                          More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                        type: string
+                      optional:
+                        description: Specify whether the Secret or its key must be
+                          defined
+                        type: boolean
+                    required:
+                    - key
+                    type: object
+                    x-kubernetes-map-type: atomic
+                  corsOrigins:
+                    default: http://localhost:5173,http://localhost:3000
+                    description: CORSOrigins sets the comma-separated CORS_ORIGINS
+                      allowlist for dashboard requests.
+                    type: string
+                  image:
+                    description: Image configures the api-server container image.
+                    properties:
+                      pullPolicy:
+                        description: PullPolicy controls when Kubernetes pulls the
+                          image.
+                        type: string
+                      repository:
+                        description: Repository is the container image repository
+                          without tag.
+                        type: string
+                      tag:
+                        description: Tag is the container image tag.
+                        type: string
+                    type: object
+                  replicas:
+                    default: 1
+                    description: Replicas is the desired number of api-server pods.
+                    format: int32
+                    minimum: 0
+                    type: integer
+                  resources:
+                    description: Resources specifies CPU and memory requests/limits
+                      for api-server containers.
+                    properties:
+                      claims:
+                        description: |-
+                          Claims lists the names of resources, defined in spec.resourceClaims,
+                          that are used by this container.
+
+                          This field depends on the
+                          DynamicResourceAllocation feature gate.
+
+                          This field is immutable. It can only be set for containers.
+                        items:
+                          description: ResourceClaim references one entry in PodSpec.ResourceClaims.
+                          properties:
+                            name:
+                              description: |-
+                                Name must match the name of one entry in pod.spec.resourceClaims of
+                                the Pod where this field is used. It makes that resource available
+                                inside a container.
+                              type: string
+                            request:
+                              description: |-
+                                Request is the name chosen for a request in the referenced claim.
+                                If empty, everything from the claim is made available, otherwise
+                                only the result of this request.
+                              type: string
+                          required:
+                          - name
+                          type: object
+                        type: array
+                        x-kubernetes-list-map-keys:
+                        - name
+                        x-kubernetes-list-type: map
+                      limits:
+                        additionalProperties:
+                          anyOf:
+                          - type: integer
+                          - type: string
+                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                          x-kubernetes-int-or-string: true
+                        description: |-
+                          Limits describes the maximum amount of compute resources allowed.
+                          More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+                        type: object
+                      requests:
+                        additionalProperties:
+                          anyOf:
+                          - type: integer
+                          - type: string
+                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                          x-kubernetes-int-or-string: true
+                        description: |-
+                          Requests describes the minimum amount of compute resources required.
+                          If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
+                          otherwise to an implementation-defined value. Requests cannot exceed Limits.
+                          More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+                        type: object
+                    type: object
+                  rustLog:
+                    default: info
+                    description: RustLog configures the RUST_LOG tracing filter level.
+                    type: string
+                  service:
+                    description: Service configures the api-server Kubernetes Service.
+                    properties:
+                      nodePort:
+                        description: NodePort pins the node port when Type is NodePort
+                          or LoadBalancer.
+                        format: int32
+                        maximum: 32767
+                        minimum: 30000
+                        type: integer
+                      port:
+                        description: Port is the Service port exposed to clients.
+                        format: int32
+                        maximum: 65535
+                        minimum: 1
+                        type: integer
+                      type:
+                        default: ClusterIP
+                        description: Type is the Kubernetes Service type (ClusterIP,
+                          NodePort, LoadBalancer).
+                        type: string
+                    type: object
+                type: object
+              clickhouse:
+                description: ClickHouse configures connectivity to an external ClickHouse
+                  instance/cluster and optional schema init Job.
+                properties:
+                  clusterName:
+                    description: |-
+                      ClusterName overrides the ClickHouse ON CLUSTER identifier when SchemaMode is Cluster.
+                      Defaults to "{cluster}" macro when empty.
+                    type: string
+                  database:
+                    default: little_eye
+                    description: Database is the ClickHouse database storing trace_events,
+                      sessions, and identities.
+                    type: string
+                  initJob:
+                    description: InitJob controls the Job that idempotently initializes
+                      the ClickHouse database and tables.
+                    properties:
+                      enabled:
+                        default: true
+                        description: Enabled determines whether the operator creates
+                          and monitors this initialization Job.
+                        type: boolean
+                      image:
+                        description: Image overrides the container image used to execute
+                          the initialization Job.
+                        properties:
+                          pullPolicy:
+                            description: PullPolicy controls when Kubernetes pulls
+                              the image.
+                            type: string
+                          repository:
+                            description: Repository is the container image repository
+                              without tag.
+                            type: string
+                          tag:
+                            description: Tag is the container image tag.
+                            type: string
+                        type: object
+                    type: object
+                  passwordSecretRef:
+                    description: PasswordSecretRef references a Secret key containing
+                      the ClickHouse password.
+                    properties:
+                      key:
+                        description: The key of the secret to select from.  Must be
+                          a valid secret key.
+                        type: string
+                      name:
+                        default: ""
+                        description: |-
+                          Name of the referent.
+                          This field is effectively required, but due to backwards compatibility is
+                          allowed to be empty. Instances of this type with an empty value here are
+                          almost certainly wrong.
+                          More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                        type: string
+                      optional:
+                        description: Specify whether the Secret or its key must be
+                          defined
+                        type: boolean
+                    required:
+                    - key
+                    type: object
+                    x-kubernetes-map-type: atomic
+                  schemaMode:
+                    default: SingleNode
+                    description: SchemaMode selects SingleNode (MergeTree) or Cluster
+                      (ReplicatedMergeTree) DDL.
+                    enum:
+                    - SingleNode
+                    - Cluster
+                    type: string
+                  url:
+                    description: URL is the ClickHouse HTTP base URL (e.g. "http://clickhouse:8123").
+                    minLength: 1
+                    type: string
+                  username:
+                    default: default
+                    description: Username is the ClickHouse user for HTTP authentication.
+                    type: string
+                required:
+                - url
+                type: object
+              dashboard:
+                description: Dashboard configures the optional admin session-replay
+                  web UI.
+                properties:
+                  enabled:
+                    default: true
+                    description: Enabled toggles deployment of the dashboard workload
+                      and Service.
+                    type: boolean
+                  image:
+                    description: Image configures the dashboard container image.
+                    properties:
+                      pullPolicy:
+                        description: PullPolicy controls when Kubernetes pulls the
+                          image.
+                        type: string
+                      repository:
+                        description: Repository is the container image repository
+                          without tag.
+                        type: string
+                      tag:
+                        description: Tag is the container image tag.
+                        type: string
+                    type: object
+                  replicas:
+                    default: 1
+                    description: Replicas is the desired number of dashboard pods.
+                    format: int32
+                    minimum: 0
+                    type: integer
+                  resources:
+                    description: Resources specifies CPU and memory requests/limits
+                      for dashboard containers.
+                    properties:
+                      claims:
+                        description: |-
+                          Claims lists the names of resources, defined in spec.resourceClaims,
+                          that are used by this container.
+
+                          This field depends on the
+                          DynamicResourceAllocation feature gate.
+
+                          This field is immutable. It can only be set for containers.
+                        items:
+                          description: ResourceClaim references one entry in PodSpec.ResourceClaims.
+                          properties:
+                            name:
+                              description: |-
+                                Name must match the name of one entry in pod.spec.resourceClaims of
+                                the Pod where this field is used. It makes that resource available
+                                inside a container.
+                              type: string
+                            request:
+                              description: |-
+                                Request is the name chosen for a request in the referenced claim.
+                                If empty, everything from the claim is made available, otherwise
+                                only the result of this request.
+                              type: string
+                          required:
+                          - name
+                          type: object
+                        type: array
+                        x-kubernetes-list-map-keys:
+                        - name
+                        x-kubernetes-list-type: map
+                      limits:
+                        additionalProperties:
+                          anyOf:
+                          - type: integer
+                          - type: string
+                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                          x-kubernetes-int-or-string: true
+                        description: |-
+                          Limits describes the maximum amount of compute resources allowed.
+                          More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+                        type: object
+                      requests:
+                        additionalProperties:
+                          anyOf:
+                          - type: integer
+                          - type: string
+                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                          x-kubernetes-int-or-string: true
+                        description: |-
+                          Requests describes the minimum amount of compute resources required.
+                          If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
+                          otherwise to an implementation-defined value. Requests cannot exceed Limits.
+                          More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+                        type: object
+                    type: object
+                  service:
+                    description: Service configures the dashboard Kubernetes Service.
+                    properties:
+                      nodePort:
+                        description: NodePort pins the node port when Type is NodePort
+                          or LoadBalancer.
+                        format: int32
+                        maximum: 32767
+                        minimum: 30000
+                        type: integer
+                      port:
+                        description: Port is the Service port exposed to clients.
+                        format: int32
+                        maximum: 65535
+                        minimum: 1
+                        type: integer
+                      type:
+                        default: ClusterIP
+                        description: Type is the Kubernetes Service type (ClusterIP,
+                          NodePort, LoadBalancer).
+                        type: string
+                    type: object
+                type: object
+              demoApps:
+                description: DemoApps configures optional demo todo applications for
+                  end-to-end verification.
+                properties:
+                  enabled:
+                    default: false
+                    description: Enabled toggles deployment of the demo-apps workload
+                      and Service.
+                    type: boolean
+                  image:
+                    description: Image configures the demo-apps container image.
+                    properties:
+                      pullPolicy:
+                        description: PullPolicy controls when Kubernetes pulls the
+                          image.
+                        type: string
+                      repository:
+                        description: Repository is the container image repository
+                          without tag.
+                        type: string
+                      tag:
+                        description: Tag is the container image tag.
+                        type: string
+                    type: object
+                  replicas:
+                    default: 1
+                    description: Replicas is the desired number of demo-apps pods
+                      when enabled.
+                    format: int32
+                    minimum: 0
+                    type: integer
+                  resources:
+                    description: Resources specifies CPU and memory requests/limits
+                      for demo-apps containers.
+                    properties:
+                      claims:
+                        description: |-
+                          Claims lists the names of resources, defined in spec.resourceClaims,
+                          that are used by this container.
+
+                          This field depends on the
+                          DynamicResourceAllocation feature gate.
+
+                          This field is immutable. It can only be set for containers.
+                        items:
+                          description: ResourceClaim references one entry in PodSpec.ResourceClaims.
+                          properties:
+                            name:
+                              description: |-
+                                Name must match the name of one entry in pod.spec.resourceClaims of
+                                the Pod where this field is used. It makes that resource available
+                                inside a container.
+                              type: string
+                            request:
+                              description: |-
+                                Request is the name chosen for a request in the referenced claim.
+                                If empty, everything from the claim is made available, otherwise
+                                only the result of this request.
+                              type: string
+                          required:
+                          - name
+                          type: object
+                        type: array
+                        x-kubernetes-list-map-keys:
+                        - name
+                        x-kubernetes-list-type: map
+                      limits:
+                        additionalProperties:
+                          anyOf:
+                          - type: integer
+                          - type: string
+                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                          x-kubernetes-int-or-string: true
+                        description: |-
+                          Limits describes the maximum amount of compute resources allowed.
+                          More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+                        type: object
+                      requests:
+                        additionalProperties:
+                          anyOf:
+                          - type: integer
+                          - type: string
+                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                          x-kubernetes-int-or-string: true
+                        description: |-
+                          Requests describes the minimum amount of compute resources required.
+                          If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
+                          otherwise to an implementation-defined value. Requests cannot exceed Limits.
+                          More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+                        type: object
+                    type: object
+                  service:
+                    description: Service configures the demo-apps Kubernetes Service.
+                    properties:
+                      nodePort:
+                        description: NodePort pins the node port when Type is NodePort
+                          or LoadBalancer.
+                        format: int32
+                        maximum: 32767
+                        minimum: 30000
+                        type: integer
+                      port:
+                        description: Port is the Service port exposed to clients.
+                        format: int32
+                        maximum: 65535
+                        minimum: 1
+                        type: integer
+                      type:
+                        default: ClusterIP
+                        description: Type is the Kubernetes Service type (ClusterIP,
+                          NodePort, LoadBalancer).
+                        type: string
+                    type: object
+                type: object
+              ingestServer:
+                description: IngestServer configures the HTTP trace ingestion service.
+                properties:
+                  corsOrigins:
+                    default: '*'
+                    description: CORSOrigins sets the comma-separated CORS_ORIGINS
+                      allowlist (or "*").
+                    type: string
+                  httpMaxBodyBytes:
+                    description: HTTPMaxBodyBytes sets HTTP_MAX_BODY_BYTES for incoming
+                      trace payloads.
+                    format: int64
+                    minimum: 1
+                    type: integer
+                  image:
+                    description: Image configures the ingest-server container image.
+                    properties:
+                      pullPolicy:
+                        description: PullPolicy controls when Kubernetes pulls the
+                          image.
+                        type: string
+                      repository:
+                        description: Repository is the container image repository
+                          without tag.
+                        type: string
+                      tag:
+                        description: Tag is the container image tag.
+                        type: string
+                    type: object
+                  kafkaMaxMessageBytes:
+                    description: KafkaMaxMessageBytes sets KAFKA_MAX_MESSAGE_BYTES
+                      for produced Kafka messages.
+                    format: int64
+                    minimum: 1
+                    type: integer
+                  rateLimitBurst:
+                    description: RateLimitBurst sets RATE_LIMIT_BURST per client IP
+                      on /v1/* endpoints.
+                    format: int32
+                    minimum: 1
+                    type: integer
+                  rateLimitPerMin:
+                    description: RateLimitPerMin sets RATE_LIMIT_PER_MIN per client
+                      IP on /v1/* endpoints.
+                    format: int32
+                    minimum: 1
+                    type: integer
+                  replicas:
+                    default: 1
+                    description: Replicas is the desired number of ingest-server pods.
+                    format: int32
+                    minimum: 0
+                    type: integer
+                  resources:
+                    description: Resources specifies CPU and memory requests/limits
+                      for ingest-server containers.
+                    properties:
+                      claims:
+                        description: |-
+                          Claims lists the names of resources, defined in spec.resourceClaims,
+                          that are used by this container.
+
+                          This field depends on the
+                          DynamicResourceAllocation feature gate.
+
+                          This field is immutable. It can only be set for containers.
+                        items:
+                          description: ResourceClaim references one entry in PodSpec.ResourceClaims.
+                          properties:
+                            name:
+                              description: |-
+                                Name must match the name of one entry in pod.spec.resourceClaims of
+                                the Pod where this field is used. It makes that resource available
+                                inside a container.
+                              type: string
+                            request:
+                              description: |-
+                                Request is the name chosen for a request in the referenced claim.
+                                If empty, everything from the claim is made available, otherwise
+                                only the result of this request.
+                              type: string
+                          required:
+                          - name
+                          type: object
+                        type: array
+                        x-kubernetes-list-map-keys:
+                        - name
+                        x-kubernetes-list-type: map
+                      limits:
+                        additionalProperties:
+                          anyOf:
+                          - type: integer
+                          - type: string
+                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                          x-kubernetes-int-or-string: true
+                        description: |-
+                          Limits describes the maximum amount of compute resources allowed.
+                          More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+                        type: object
+                      requests:
+                        additionalProperties:
+                          anyOf:
+                          - type: integer
+                          - type: string
+                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                          x-kubernetes-int-or-string: true
+                        description: |-
+                          Requests describes the minimum amount of compute resources required.
+                          If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
+                          otherwise to an implementation-defined value. Requests cannot exceed Limits.
+                          More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+                        type: object
+                    type: object
+                  rustLog:
+                    default: info
+                    description: RustLog configures the RUST_LOG tracing filter level.
+                    type: string
+                  service:
+                    description: Service configures the ingest-server Kubernetes Service.
+                    properties:
+                      nodePort:
+                        description: NodePort pins the node port when Type is NodePort
+                          or LoadBalancer.
+                        format: int32
+                        maximum: 32767
+                        minimum: 30000
+                        type: integer
+                      port:
+                        description: Port is the Service port exposed to clients.
+                        format: int32
+                        maximum: 65535
+                        minimum: 1
+                        type: integer
+                      type:
+                        default: ClusterIP
+                        description: Type is the Kubernetes Service type (ClusterIP,
+                          NodePort, LoadBalancer).
+                        type: string
+                    type: object
+                  trustedProxies:
+                    description: TrustedProxies sets the comma-separated TRUSTED_PROXIES
+                      CIDR/IP allowlist.
+                    type: string
+                type: object
+              kafka:
+                description: Kafka configures connectivity to an external Kafka cluster
+                  and optional topic init Job.
+                properties:
+                  brokers:
+                    description: Brokers is a comma-separated list of Kafka bootstrap
+                      servers (e.g. "kafka:9092").
+                    minLength: 1
+                    type: string
+                  initJob:
+                    description: InitJob controls the Job that idempotently creates
+                      the Kafka topic.
+                    properties:
+                      enabled:
+                        default: true
+                        description: Enabled determines whether the operator creates
+                          and monitors this initialization Job.
+                        type: boolean
+                      image:
+                        description: Image overrides the container image used to execute
+                          the initialization Job.
+                        properties:
+                          pullPolicy:
+                            description: PullPolicy controls when Kubernetes pulls
+                              the image.
+                            type: string
+                          repository:
+                            description: Repository is the container image repository
+                              without tag.
+                            type: string
+                          tag:
+                            description: Tag is the container image tag.
+                            type: string
+                        type: object
+                    type: object
+                  partitions:
+                    default: 6
+                    description: Partitions is the partition count used when creating
+                      the topic via the init Job.
+                    format: int32
+                    minimum: 1
+                    type: integer
+                  replicationFactor:
+                    default: 1
+                    description: ReplicationFactor is the replication factor used
+                      when creating the topic via the init Job.
+                    format: int32
+                    minimum: 1
+                    type: integer
+                  topic:
+                    default: trace-events
+                    description: Topic is the Kafka topic storing trace events.
+                    type: string
+                required:
+                - brokers
+                type: object
+              traceConsumer:
+                description: TraceConsumer configures the Kafka-to-ClickHouse batch
+                  consumer worker.
+                properties:
+                  batchMaxSize:
+                    description: BatchMaxSize sets BATCH_MAX_SIZE before forcing an
+                      immediate ClickHouse flush.
+                    format: int32
+                    minimum: 1
+                    type: integer
+                  flushIntervalMs:
+                    description: FlushIntervalMs sets FLUSH_INTERVAL_MS between periodic
+                      ClickHouse flushes.
+                    format: int64
+                    minimum: 1
+                    type: integer
+                  image:
+                    description: Image configures the trace-consumer container image.
+                    properties:
+                      pullPolicy:
+                        description: PullPolicy controls when Kubernetes pulls the
+                          image.
+                        type: string
+                      repository:
+                        description: Repository is the container image repository
+                          without tag.
+                        type: string
+                      tag:
+                        description: Tag is the container image tag.
+                        type: string
+                    type: object
+                  kafkaGroupId:
+                    default: little-eye-trace-consumer
+                    description: KafkaGroupID overrides KAFKA_GROUP_ID for Kafka consumer
+                      offset tracking.
+                    type: string
+                  replicas:
+                    default: 1
+                    description: Replicas is the desired number of trace-consumer
+                      pods.
+                    format: int32
+                    minimum: 0
+                    type: integer
+                  resources:
+                    description: Resources specifies CPU and memory requests/limits
+                      for trace-consumer containers.
+                    properties:
+                      claims:
+                        description: |-
+                          Claims lists the names of resources, defined in spec.resourceClaims,
+                          that are used by this container.
+
+                          This field depends on the
+                          DynamicResourceAllocation feature gate.
+
+                          This field is immutable. It can only be set for containers.
+                        items:
+                          description: ResourceClaim references one entry in PodSpec.ResourceClaims.
+                          properties:
+                            name:
+                              description: |-
+                                Name must match the name of one entry in pod.spec.resourceClaims of
+                                the Pod where this field is used. It makes that resource available
+                                inside a container.
+                              type: string
+                            request:
+                              description: |-
+                                Request is the name chosen for a request in the referenced claim.
+                                If empty, everything from the claim is made available, otherwise
+                                only the result of this request.
+                              type: string
+                          required:
+                          - name
+                          type: object
+                        type: array
+                        x-kubernetes-list-map-keys:
+                        - name
+                        x-kubernetes-list-type: map
+                      limits:
+                        additionalProperties:
+                          anyOf:
+                          - type: integer
+                          - type: string
+                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                          x-kubernetes-int-or-string: true
+                        description: |-
+                          Limits describes the maximum amount of compute resources allowed.
+                          More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+                        type: object
+                      requests:
+                        additionalProperties:
+                          anyOf:
+                          - type: integer
+                          - type: string
+                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                          x-kubernetes-int-or-string: true
+                        description: |-
+                          Requests describes the minimum amount of compute resources required.
+                          If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
+                          otherwise to an implementation-defined value. Requests cannot exceed Limits.
+                          More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+                        type: object
+                    type: object
+                  retryBackoffMs:
+                    description: RetryBackoffMs sets RETRY_BACKOFF_MS before retrying
+                      failed ClickHouse inserts.
+                    format: int64
+                    minimum: 1
+                    type: integer
+                  rustLog:
+                    default: info
+                    description: RustLog configures the RUST_LOG tracing filter level.
+                    type: string
+                type: object
+            required:
+            - clickhouse
+            - kafka
+            type: object
+          status:
+            description: status defines the observed state of LittleEye.
+            properties:
+              components:
+                additionalProperties:
+                  description: ComponentStatus summarizes the observed replica readiness
+                    of a managed Deployment.
+                  properties:
+                    desiredReplicas:
+                      description: DesiredReplicas is the target replica count configured
+                        on the Deployment.
+                      format: int32
+                      type: integer
+                    ready:
+                      description: Ready is true when ReadyReplicas meets DesiredReplicas
+                        (and DesiredReplicas > 0).
+                      type: boolean
+                    readyReplicas:
+                      description: ReadyReplicas is the current number of pods passing
+                        readiness probes.
+                      format: int32
+                      type: integer
+                  required:
+                  - desiredReplicas
+                  - ready
+                  - readyReplicas
+                  type: object
+                description: Components reports per-component Deployment readiness
+                  keyed by component name.
+                type: object
+              conditions:
+                description: Conditions captures detailed status transitions for init
+                  Jobs and workloads.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              observedGeneration:
+                description: ObservedGeneration is the most recent metadata.generation
+                  reconciled by the controller.
+                format: int64
+                type: integer
+              phase:
+                description: Phase summarizes the overall lifecycle state of the managed
+                  stack.
+                enum:
+                - Pending
+                - Initializing
+                - Ready
+                - Degraded
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

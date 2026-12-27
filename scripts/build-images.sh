@@ -14,7 +14,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
-readonly DEFAULT_SERVICES=(ingest-server trace-consumer api-server dashboard demo-apps)
+readonly DEFAULT_SERVICES=(ingest-server trace-consumer api-server dashboard demo-apps operator)
 
 if [[ "${1:-}" == "-h" ]] || [[ "${1:-}" == "--help" ]]; then
   echo "Usage: $0 [service...]"

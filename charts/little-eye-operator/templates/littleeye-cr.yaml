@@ -1,0 +1,11 @@
+{{- if .Values.instance.create }}
+apiVersion: littleeye.io/v1alpha1
+kind: LittleEye
+metadata:
+  name: {{ .Values.instance.name }}
+  namespace: {{ default .Release.Namespace .Values.instance.namespace }}
+  labels:
+    {{- include "little-eye-operator.labels" . | nindent 4 }}
+spec:
+  {{- toYaml .Values.instance.spec | nindent 2 }}
+{{- end }}

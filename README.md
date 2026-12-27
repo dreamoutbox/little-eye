@@ -123,4 +123,25 @@ Compose files live under `docker/` and are layered together by the helper script
    ./scripts/dev-down.sh -v             # stop containers and wipe ClickHouse/Kafka data
    ```
 
+## Kubernetes Operator & Helm Chart
+
+- `operator/`: Go Kubernetes operator (kubebuilder / `controller-runtime`) managing the `littleeye.io/v1alpha1` `LittleEye` CRD (`ingest-server`, `trace-consumer`, `api-server`, `dashboard`, optional `demo-apps`, and Kafka/ClickHouse init Jobs).
+- `charts/little-eye-operator/`: Helm chart installing the `LittleEye` CRD, RBAC, operator Deployment, and optional default `LittleEye` instance.
+- `kubernetes-examples/`: Ready-to-run `kind` dev manifests (`kubernetes-examples/kind/`) and production reference manifests (`kubernetes-examples/production/`).
+
+Deploy onto a local `kind` cluster (`kind create cluster`):
+
+```bash
+./scripts/k8s-kind-up.sh --build
+./scripts/k8s-kind-port-forward.sh
+```
+
+Tear down:
+
+```bash
+./scripts/k8s-kind-down.sh
+```
+
+See `kubernetes-examples/README.md` for step-by-step Helm/kubectl commands and production configuration.
+
 

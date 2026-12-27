@@ -1,0 +1,12 @@
+apiVersion: v2
+name: little-eye-operator
+description: Kubernetes operator and CRDs for managing Little Eye user trace and session replay stacks
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - little-eye
+  - operator
+  - session-replay
+  - clickhouse
+  - kafka

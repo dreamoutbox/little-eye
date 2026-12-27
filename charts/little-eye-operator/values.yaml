@@ -1,0 +1,87 @@
+replicaCount: 1
+
+image:
+  repository: little-eye/operator
+  tag: "local"
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+rbac:
+  create: true
+
+leaderElection:
+  enabled: true
+
+metrics:
+  enabled: false
+  port: 8443
+  secure: true
+
+healthProbePort: 8081
+
+resources:
+  limits:
+    cpu: 250m
+    memory: 128Mi
+  requests:
+    cpu: 50m
+    memory: 64Mi
+
+podAnnotations: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Optional: create a default LittleEye custom resource as part of the Helm release.
+instance:
+  create: false
+  name: little-eye
+  namespace: ""
+  spec:
+    kafka:
+      brokers: "kafka:9092"
+      topic: "trace-events"
+      partitions: 6
+      replicationFactor: 1
+      initJob:
+        enabled: true
+    clickhouse:
+      url: "http://clickhouse:8123"
+      database: "little_eye"
+      username: "default"
+      schemaMode: "SingleNode"
+      initJob:
+        enabled: true
+    ingestServer:
+      replicas: 1
+    traceConsumer:
+      replicas: 1
+    apiServer:
+      replicas: 1
+    dashboard:
+      enabled: true
+      replicas: 1
+    demoApps:
+      enabled: false
+      replicas: 1

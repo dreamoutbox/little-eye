@@ -1,0 +1,9 @@
+apiVersion: littleeye.io/v1alpha1
+kind: LittleEye
+metadata:
+  labels:
+    app.kubernetes.io/name: operator
+    app.kubernetes.io/managed-by: kustomize
+  name: littleeye-sample
+spec:
+  # TODO(user): Add fields here

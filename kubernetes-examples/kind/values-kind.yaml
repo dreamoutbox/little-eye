@@ -1,0 +1,8 @@
+# Helm values override for installing little-eye-operator into a local kind cluster.
+image:
+  repository: little-eye/operator
+  tag: "local"
+  pullPolicy: IfNotPresent
+
+leaderElection:
+  enabled: false

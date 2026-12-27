@@ -7,17 +7,17 @@
 
 # Prints little-eye/<service>:${IMAGE_TAG:-local} after validating the service name.
 # Params:
-#   $1 - service: one of ingest-server, trace-consumer, api-server, dashboard, demo-apps
+#   $1 - service: one of ingest-server, trace-consumer, api-server, dashboard, demo-apps, operator
 get_image_ref() {
   local service="${1:-}"
   local tag="${IMAGE_TAG:-local}"
 
   case "${service}" in
-    ingest-server|trace-consumer|api-server|dashboard|demo-apps)
+    ingest-server|trace-consumer|api-server|dashboard|demo-apps|operator)
       echo "little-eye/${service}:${tag}"
       ;;
     *)
-      echo "Error: Unknown buildable service '${service}'. Expected one of: ingest-server, trace-consumer, api-server, dashboard, demo-apps." >&2
+      echo "Error: Unknown buildable service '${service}'. Expected one of: ingest-server, trace-consumer, api-server, dashboard, demo-apps, operator." >&2
       return 1
       ;;
   esac

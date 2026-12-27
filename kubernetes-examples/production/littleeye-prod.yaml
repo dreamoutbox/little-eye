@@ -1,0 +1,90 @@
+# Example production LittleEye CR connecting to external managed/operator-run
+# Kafka and ClickHouse clusters. Replace registry, endpoints, and Secret names.
+apiVersion: littleeye.io/v1alpha1
+kind: LittleEye
+metadata:
+  name: prod
+  namespace: little-eye
+spec:
+  kafka:
+    brokers: "kafka-cluster-kafka-bootstrap.kafka.svc.cluster.local:9092"
+    topic: "trace-events"
+    partitions: 12
+    replicationFactor: 3
+    initJob:
+      enabled: true
+  clickhouse:
+    url: "http://clickhouse-prod.clickhouse.svc.cluster.local:8123"
+    database: "little_eye"
+    username: "little_eye_app"
+    passwordSecretRef:
+      name: little-eye-prod-secrets
+      key: clickhouse-password
+    schemaMode: Cluster
+    clusterName: "{cluster}"
+    initJob:
+      enabled: true
+  ingestServer:
+    replicas: 3
+    image:
+      repository: ghcr.io/dreamoutbox/little-eye/ingest-server
+      tag: "0.1.0"
+      pullPolicy: IfNotPresent
+    corsOrigins: "https://app.example.com"
+    rateLimitPerMin: 2000
+    rateLimitBurst: 400
+    resources:
+      requests:
+        cpu: 200m
+        memory: 128Mi
+      limits:
+        cpu: "1"
+        memory: 512Mi
+  traceConsumer:
+    replicas: 3
+    image:
+      repository: ghcr.io/dreamoutbox/little-eye/trace-consumer
+      tag: "0.1.0"
+      pullPolicy: IfNotPresent
+    batchMaxSize: 500
+    flushIntervalMs: 2000
+    resources:
+      requests:
+        cpu: 250m
+        memory: 256Mi
+      limits:
+        cpu: "1"
+        memory: 512Mi
+  apiServer:
+    replicas: 2
+    image:
+      repository: ghcr.io/dreamoutbox/little-eye/api-server
+      tag: "0.1.0"
+      pullPolicy: IfNotPresent
+    apiKeysSecretRef:
+      name: little-eye-prod-secrets
+      key: api-keys
+    corsOrigins: "https://replay.example.com"
+    resources:
+      requests:
+        cpu: 200m
+        memory: 128Mi
+      limits:
+        cpu: "1"
+        memory: 512Mi
+  dashboard:
+    enabled: true
+    replicas: 2
+    image:
+      repository: ghcr.io/dreamoutbox/little-eye/dashboard
+      tag: "0.1.0"
+      pullPolicy: IfNotPresent
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: 250m
+        memory: 128Mi
+  demoApps:
+    enabled: false

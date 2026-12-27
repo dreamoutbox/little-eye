@@ -1,0 +1,40 @@
+# Example Ingress routing dashboard, query API, and ingest endpoints for the
+# LittleEye CR named "prod" in namespace "little-eye".
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: prod-little-eye
+  namespace: little-eye
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: replay.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: prod-dashboard
+                port:
+                  number: 3000
+    - host: api.replay.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: prod-api-server
+                port:
+                  number: 3002
+    - host: ingest.replay.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: prod-ingest-server
+                port:
+                  number: 3001

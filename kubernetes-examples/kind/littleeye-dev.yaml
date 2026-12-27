@@ -1,0 +1,68 @@
+apiVersion: littleeye.io/v1alpha1
+kind: LittleEye
+metadata:
+  name: dev
+  namespace: little-eye
+spec:
+  kafka:
+    brokers: "kafka.little-eye.svc.cluster.local:9092"
+    topic: "trace-events"
+    partitions: 6
+    replicationFactor: 1
+    initJob:
+      enabled: true
+      image:
+        repository: apache/kafka
+        tag: "3.9.0"
+        pullPolicy: IfNotPresent
+  clickhouse:
+    url: "http://clickhouse.little-eye.svc.cluster.local:8123"
+    database: "little_eye"
+    username: "default"
+    schemaMode: SingleNode
+    initJob:
+      enabled: true
+      image:
+        repository: curlimages/curl
+        tag: "8.11.1"
+        pullPolicy: IfNotPresent
+  ingestServer:
+    replicas: 1
+    image:
+      repository: little-eye/ingest-server
+      tag: "local"
+      pullPolicy: IfNotPresent
+    corsOrigins: "*"
+    rustLog: "info"
+  traceConsumer:
+    replicas: 1
+    image:
+      repository: little-eye/trace-consumer
+      tag: "local"
+      pullPolicy: IfNotPresent
+    rustLog: "info"
+  apiServer:
+    replicas: 1
+    image:
+      repository: little-eye/api-server
+      tag: "local"
+      pullPolicy: IfNotPresent
+    apiKeysSecretRef:
+      name: little-eye-secrets
+      key: api-keys
+    corsOrigins: "http://localhost:5173,http://localhost:3000"
+    rustLog: "info"
+  dashboard:
+    enabled: true
+    replicas: 1
+    image:
+      repository: little-eye/dashboard
+      tag: "local"
+      pullPolicy: IfNotPresent
+  demoApps:
+    enabled: true
+    replicas: 1
+    image:
+      repository: little-eye/demo-apps
+      tag: "local"
+      pullPolicy: IfNotPresent

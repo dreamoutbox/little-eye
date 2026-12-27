@@ -1,0 +1,15 @@
+Little Eye Operator has been installed in namespace {{ .Release.Namespace }}.
+
+1. Check operator status:
+   kubectl -n {{ .Release.Namespace }} get pods -l control-plane=controller-manager
+
+2. Verify the LittleEye CRD is registered:
+   kubectl get crd littleeyes.littleeye.io
+
+{{- if .Values.instance.create }}
+3. Inspect the managed LittleEye instance:
+   kubectl -n {{ default .Release.Namespace .Values.instance.namespace }} get littleeye {{ .Values.instance.name }}
+{{- else }}
+3. Deploy a LittleEye custom resource (see ./kubernetes-examples/):
+   kubectl apply -f kubernetes-examples/kind/littleeye-dev.yaml
+{{- end }}
