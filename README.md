@@ -4,16 +4,22 @@ User trace recording and session replay system built with Rust, Kafka, ClickHous
 
 ## Architecture
 
-```text
-Frontend recorder (rrweb)
-  -> HTTP POST /v1/trace
-ingest-server (axum)
-  -> Kafka topic: trace-events (keyed by session_id)
-trace-consumer
-  -> Bulk insert into ClickHouse (trace_events, sessions, identities)
-api-server (axum)
-  -> REST API (X-API-Key authenticated)
-React dashboard (rrweb-player)
+```mermaid
+flowchart TD
+    recorder["Frontend recorder (rrweb)"]
+    ingest["ingest-server (axum)"]
+    kafka["Kafka: trace-events (keyed by session_id)"]
+    consumer["trace-consumer"]
+    clickhouse[("ClickHouse (trace_events, sessions, identities)")]
+    api["api-server (axum)"]
+    dashboard["React dashboard (rrweb-player)"]
+
+    recorder -->|"HTTP POST /v1/trace"| ingest
+    ingest --> kafka
+    kafka --> consumer
+    consumer -->|"Bulk insert"| clickhouse
+    clickhouse --> api
+    api -->|"REST API (X-API-Key authenticated)"| dashboard
 ```
 
 ## Workspace Layout

@@ -27,6 +27,8 @@ jobs:
 
       - name: Cache Cargo dependencies
         uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
 
       - name: Build Rust workspace
         run: cargo build --workspace
@@ -128,6 +130,7 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version-file: operator/go.mod
+          cache: true
           cache-dependency-path: operator/go.sum
 
       - name: Vet operator

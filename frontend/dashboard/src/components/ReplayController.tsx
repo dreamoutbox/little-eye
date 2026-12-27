@@ -1,7 +1,8 @@
-import { useRef, useState, type PointerEvent } from 'react';
+import { useMemo, useRef, useState, type PointerEvent } from 'react';
 import { PLAYBACK_SPEED_OPTIONS } from '../constants';
 import { TimelineEntryKind } from '../enums/timeline_entry_kind';
 import { formatClockTime, formatShortDuration } from '../formatters';
+import { buildActiveTimeline, realToScrubberMs, scrubberToRealMs } from '../replay_activity';
 import type { InactivePeriod } from '../types/inactive_period';
 import type { TimelineEntry } from '../types/timeline_entry';
 
@@ -27,11 +28,11 @@ export interface ReplayControllerProps {
   sessionStartMs: number | null;
   /** Active normal playback speed multiplier (`1`, `2`, `4`, or `8`). */
   speed: number;
-  /** Whether idle gaps are jumped over immediately during playback. */
+  /** Whether idle gaps are jumped over immediately during playback and omitted on the seek bar. */
   skipInactive: boolean;
   /** Whether the player wrapper is currently in fullscreen mode. */
   isFullscreen: boolean;
-  /** Precomputed inactive intervals to shade on the scrubber track. */
+  /** Precomputed inactive intervals to omit (when skipping) or shade (when not skipping). */
   inactivePeriods: ReadonlyArray<InactivePeriod>;
   /** Timeline entries rendered as subtle tick markers along the scrubber. */
   timelineEntries: ReadonlyArray<TimelineEntry>;
@@ -43,7 +44,7 @@ export interface ReplayControllerProps {
   onSeek: (offsetMs: number) => void;
   /** Change the normal playback speed multiplier. */
   onSpeedChange: (speed: number) => void;
-  /** Toggle immediate idle-gap jumping. */
+  /** Toggle immediate idle-gap jumping and scrubber compression. */
   onToggleSkipInactive: () => void;
   /** Toggle fullscreen presentation for the replay container. */
   onToggleFullscreen: () => void;
@@ -51,8 +52,9 @@ export interface ReplayControllerProps {
 
 /**
  * Custom playback controller bar replacing `rrweb-player`'s built-in controller so speed
- * selection always drives normal replay speed, `skip inactive` performs immediate jumps,
- * and the scrubber displays wall-clock times with a YouTube-style hover/drag tooltip.
+ * selection always drives normal replay speed, `skip inactive` performs immediate jumps
+ * and omits idle gaps from the seek bar, and the scrubber displays wall-clock times with
+ * a YouTube-style hover/drag tooltip.
  *
  * @param props - Playback state, timeline markers, and control callbacks.
  * @example
@@ -83,7 +85,34 @@ export function ReplayController({
 
   const safeDuration = Math.max(0, totalDurationMs);
   const clampedOffset = Math.min(Math.max(0, currentOffsetMs), safeDuration);
-  const progressPercent = safeDuration > 0 ? (clampedOffset / safeDuration) * 100 : 0;
+
+  const activeTimeline = useMemo(
+    () => buildActiveTimeline(safeDuration, inactivePeriods),
+    [safeDuration, inactivePeriods],
+  );
+
+  const compressIdle = skipInactive && inactivePeriods.length > 0 && activeTimeline.totalActiveMs > 0;
+  const axisDurationMs = compressIdle ? activeTimeline.totalActiveMs : safeDuration;
+
+  const toScrubberPercent = (realOffsetMs: number): number => {
+    if (axisDurationMs <= 0) {
+      return 0;
+    }
+    const axisMs = compressIdle
+      ? realToScrubberMs(realOffsetMs, activeTimeline.segments, activeTimeline.totalActiveMs)
+      : Math.min(Math.max(0, realOffsetMs), safeDuration);
+    return Math.min(100, Math.max(0, (axisMs / axisDurationMs) * 100));
+  };
+
+  const axisOffsetMs = compressIdle
+    ? realToScrubberMs(clampedOffset, activeTimeline.segments, activeTimeline.totalActiveMs)
+    : clampedOffset;
+  const progressPercent = toScrubberPercent(clampedOffset);
+
+  const endLabelOffsetMs =
+    compressIdle && activeTimeline.segments.length > 0
+      ? activeTimeline.segments[activeTimeline.segments.length - 1].endMs
+      : safeDuration;
 
   const formatPositionLabel = (offsetMs: number): string => {
     if (sessionStartMs !== null && Number.isFinite(sessionStartMs)) {
@@ -94,7 +123,7 @@ export function ReplayController({
 
   const computePreviewFromClientX = (clientX: number): ScrubPreview | null => {
     const track = trackRef.current;
-    if (!track || safeDuration <= 0) {
+    if (!track || axisDurationMs <= 0) {
       return null;
     }
     const rect = track.getBoundingClientRect();
@@ -102,9 +131,14 @@ export function ReplayController({
       return null;
     }
     const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    const axisTargetMs = ratio * axisDurationMs;
+    const realOffsetMs = compressIdle
+      ? Math.round(scrubberToRealMs(axisTargetMs, activeTimeline.segments, activeTimeline.totalActiveMs))
+      : Math.round(axisTargetMs);
+
     return {
       ratio,
-      offsetMs: Math.round(ratio * safeDuration),
+      offsetMs: realOffsetMs,
     };
   };
 
@@ -155,9 +189,9 @@ export function ReplayController({
           role="slider"
           aria-label="Replay timeline"
           aria-valuemin={0}
-          aria-valuemax={Math.floor(safeDuration)}
-          aria-valuenow={Math.floor(clampedOffset)}
-          aria-valuetext={`${formatPositionLabel(clampedOffset)} of ${formatPositionLabel(safeDuration)}`}
+          aria-valuemax={Math.floor(axisDurationMs)}
+          aria-valuenow={Math.floor(axisOffsetMs)}
+          aria-valuetext={`${formatPositionLabel(clampedOffset)} of ${formatPositionLabel(endLabelOffsetMs)}`}
           tabIndex={0}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
@@ -182,7 +216,7 @@ export function ReplayController({
             </>
           ) : null}
 
-          {safeDuration > 0
+          {!compressIdle && safeDuration > 0
             ? inactivePeriods.map((period) => {
                 const leftPct = (period.startMs / safeDuration) * 100;
                 const widthPct = ((period.endMs - period.startMs) / safeDuration) * 100;
@@ -199,9 +233,25 @@ export function ReplayController({
 
           <div className="replay-progress-fill" style={{ width: `${progressPercent}%` }} />
 
-          {safeDuration > 0
+          {compressIdle
+            ? activeTimeline.segments.slice(1).map((segment, index) => {
+                const previous = activeTimeline.segments[index];
+                const omittedMs = segment.startMs - previous.endMs;
+                const leftPct = (segment.compressedStartMs / activeTimeline.totalActiveMs) * 100;
+                return (
+                  <div
+                    key={`seam-${segment.startMs}`}
+                    className="replay-skip-seam"
+                    style={{ left: `${leftPct}%` }}
+                    title={`Omitted ${formatShortDuration(omittedMs)} idle`}
+                  />
+                );
+              })
+            : null}
+
+          {axisDurationMs > 0
             ? timelineEntries.map((entry) => {
-                const leftPct = Math.min(100, (entry.offsetMs / safeDuration) * 100);
+                const leftPct = toScrubberPercent(entry.offsetMs);
                 const markerClass = resolveMarkerClass(entry);
                 return (
                   <div
@@ -217,7 +267,16 @@ export function ReplayController({
           <div className="replay-scrubber-thumb" style={{ left: `${progressPercent}%` }} />
         </div>
 
-        <span className="replay-time">{formatPositionLabel(safeDuration)}</span>
+        <span
+          className="replay-time"
+          title={
+            endLabelOffsetMs < safeDuration
+              ? `Active end (full session ends at ${formatPositionLabel(safeDuration)})`
+              : undefined
+          }
+        >
+          {formatPositionLabel(endLabelOffsetMs)}
+        </span>
       </div>
 
       <div className="replay-controls-row">

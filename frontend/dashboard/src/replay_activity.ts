@@ -27,6 +27,20 @@ const ACTIVE_INCREMENTAL_SOURCES = new Set([
 ]);
 
 /**
+ * Contiguous non-idle interval mapped onto a compressed scrubber axis when `skip inactive` is on.
+ */
+export interface ActiveSegment {
+  /** Real replay start offset in milliseconds. */
+  startMs: number;
+  /** Real replay end offset in milliseconds. */
+  endMs: number;
+  /** Start position on the compressed active-only axis in milliseconds. */
+  compressedStartMs: number;
+  /** End position on the compressed active-only axis in milliseconds. */
+  compressedEndMs: number;
+}
+
+/**
  * Target offset chosen when jumping over an inactive period during replay.
  */
 export interface SkipJumpTarget {
@@ -125,6 +139,134 @@ export function findSkipTargetMs(
     }
   }
   return null;
+}
+
+/**
+ * Builds ordered active (non-idle) segments for mapping replay offsets onto a compressed
+ * scrubber bar that omits inactive gaps.
+ *
+ * @param totalDurationMs - Total session duration in milliseconds.
+ * @param inactivePeriods - Precomputed ordered idle intervals from `findInactivePeriods`.
+ * @returns Active segments with real and compressed offsets, plus total active duration.
+ * @example
+ * ```ts
+ * const { segments, totalActiveMs } = buildActiveTimeline(60_000, [{ startMs: 10_000, endMs: 50_000 }]);
+ * // segments cover [0, 10_000] and [50_000, 60_000]; totalActiveMs === 20_000
+ * ```
+ */
+export function buildActiveTimeline(
+  totalDurationMs: number,
+  inactivePeriods: ReadonlyArray<InactivePeriod>,
+): { segments: ActiveSegment[]; totalActiveMs: number } {
+  const safeTotal = Math.max(0, totalDurationMs);
+  if (safeTotal === 0) {
+    return { segments: [], totalActiveMs: 0 };
+  }
+
+  const segments: ActiveSegment[] = [];
+  let cursorMs = 0;
+  let compressedCursorMs = 0;
+
+  for (const period of inactivePeriods) {
+    const gapStart = Math.min(safeTotal, Math.max(cursorMs, period.startMs));
+    const gapEnd = Math.min(safeTotal, Math.max(gapStart, period.endMs));
+
+    if (gapStart > cursorMs) {
+      const length = gapStart - cursorMs;
+      segments.push({
+        startMs: cursorMs,
+        endMs: gapStart,
+        compressedStartMs: compressedCursorMs,
+        compressedEndMs: compressedCursorMs + length,
+      });
+      compressedCursorMs += length;
+    }
+
+    cursorMs = gapEnd;
+  }
+
+  if (cursorMs < safeTotal) {
+    const length = safeTotal - cursorMs;
+    segments.push({
+      startMs: cursorMs,
+      endMs: safeTotal,
+      compressedStartMs: compressedCursorMs,
+      compressedEndMs: compressedCursorMs + length,
+    });
+    compressedCursorMs += length;
+  }
+
+  if (segments.length === 0) {
+    return {
+      segments: [
+        {
+          startMs: 0,
+          endMs: safeTotal,
+          compressedStartMs: 0,
+          compressedEndMs: safeTotal,
+        },
+      ],
+      totalActiveMs: safeTotal,
+    };
+  }
+
+  return { segments, totalActiveMs: compressedCursorMs };
+}
+
+/**
+ * Projects a real replay offset (ms) onto the compressed active-only scrubber axis (ms).
+ * Offsets inside an omitted idle gap snap cleanly to the nearest seam boundary.
+ *
+ * @param realOffsetMs - Actual playback offset in milliseconds.
+ * @param segments - Active segments produced by `buildActiveTimeline`.
+ * @param totalActiveMs - Total compressed duration in milliseconds.
+ * @returns Offset on the compressed scrubber axis in milliseconds.
+ */
+export function realToScrubberMs(
+  realOffsetMs: number,
+  segments: ReadonlyArray<ActiveSegment>,
+  totalActiveMs: number,
+): number {
+  if (segments.length === 0 || totalActiveMs <= 0) {
+    return 0;
+  }
+  const clamped = Math.max(0, realOffsetMs);
+
+  for (const segment of segments) {
+    if (clamped < segment.startMs) {
+      return segment.compressedStartMs;
+    }
+    if (clamped <= segment.endMs) {
+      return segment.compressedStartMs + (clamped - segment.startMs);
+    }
+  }
+  return totalActiveMs;
+}
+
+/**
+ * Converts a compressed active-only scrubber offset (ms) back to a real replay offset (ms).
+ *
+ * @param scrubberMs - Position on the compressed scrubber axis in milliseconds.
+ * @param segments - Active segments produced by `buildActiveTimeline`.
+ * @param totalActiveMs - Total compressed duration in milliseconds.
+ * @returns Real playback offset in milliseconds.
+ */
+export function scrubberToRealMs(
+  scrubberMs: number,
+  segments: ReadonlyArray<ActiveSegment>,
+  totalActiveMs: number,
+): number {
+  if (segments.length === 0 || totalActiveMs <= 0) {
+    return 0;
+  }
+  const clamped = Math.min(totalActiveMs, Math.max(0, scrubberMs));
+
+  for (const segment of segments) {
+    if (clamped <= segment.compressedEndMs) {
+      return segment.startMs + (clamped - segment.compressedStartMs);
+    }
+  }
+  return segments[segments.length - 1].endMs;
 }
 
 function isMeaningfulActivityEvent(event: Record<string, unknown>): boolean {

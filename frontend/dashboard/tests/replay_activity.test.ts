@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { findInactivePeriods, findSkipTargetMs } from '../src/replay_activity';
+import {
+  buildActiveTimeline,
+  findInactivePeriods,
+  findSkipTargetMs,
+  realToScrubberMs,
+  scrubberToRealMs,
+} from '../src/replay_activity';
 
 describe('findInactivePeriods', () => {
   it('returns empty array when fewer than two events exist', () => {
@@ -55,5 +61,40 @@ describe('findSkipTargetMs', () => {
       skippedMs: 40_000,
       reachedEnd: true,
     });
+  });
+});
+
+describe('active timeline compression', () => {
+  it('omits middle and trailing idle gaps and maps coordinates both ways', () => {
+    const idlePeriods = [
+      { startMs: 10_000, endMs: 50_000 },
+      { startMs: 60_000, endMs: 120_000 },
+    ];
+    const { segments, totalActiveMs } = buildActiveTimeline(120_000, idlePeriods);
+
+    expect(totalActiveMs).toBe(20_000);
+    expect(segments).toEqual([
+      { startMs: 0, endMs: 10_000, compressedStartMs: 0, compressedEndMs: 10_000 },
+      { startMs: 50_000, endMs: 60_000, compressedStartMs: 10_000, compressedEndMs: 20_000 },
+    ]);
+
+    expect(realToScrubberMs(5_000, segments, totalActiveMs)).toBe(5_000);
+    expect(realToScrubberMs(30_000, segments, totalActiveMs)).toBe(10_000);
+    expect(realToScrubberMs(55_000, segments, totalActiveMs)).toBe(15_000);
+    expect(realToScrubberMs(90_000, segments, totalActiveMs)).toBe(20_000);
+
+    expect(scrubberToRealMs(5_000, segments, totalActiveMs)).toBe(5_000);
+    expect(scrubberToRealMs(15_000, segments, totalActiveMs)).toBe(55_000);
+    expect(scrubberToRealMs(20_000, segments, totalActiveMs)).toBe(60_000);
+  });
+
+  it('falls back to full range when entire session is idle', () => {
+    const { segments, totalActiveMs } = buildActiveTimeline(30_000, [
+      { startMs: 0, endMs: 30_000 },
+    ]);
+    expect(totalActiveMs).toBe(30_000);
+    expect(segments).toEqual([
+      { startMs: 0, endMs: 30_000, compressedStartMs: 0, compressedEndMs: 30_000 },
+    ]);
   });
 });

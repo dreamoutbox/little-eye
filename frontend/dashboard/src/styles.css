@@ -643,6 +643,18 @@ code {
   pointer-events: none;
 }
 
+.replay-skip-seam {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 2px;
+  height: 11px;
+  background: var(--bg-elevated);
+  border-left: 1px solid rgba(255, 255, 255, 0.35);
+  pointer-events: none;
+  z-index: 2;
+}
+
 .replay-marker {
   position: absolute;
   top: 50%;
