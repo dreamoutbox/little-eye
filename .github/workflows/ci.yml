@@ -1,0 +1,140 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: Rust build, clippy, and test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install native build dependencies for rdkafka
+        run: ./scripts/subs/ci/install_rust_build_deps.sh
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build Rust workspace
+        run: cargo build --workspace
+
+      - name: Lint Rust workspace with clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Test Rust workspace
+        run: cargo test --workspace
+
+  frontend-dashboard:
+    name: Dashboard build and test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend/dashboard
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/dashboard/package-lock.json
+
+      - name: Install dashboard dependencies
+        run: npm ci
+
+      - name: Typecheck dashboard
+        run: npm run typecheck
+
+      - name: Build dashboard
+        run: npm run build
+
+      - name: Test dashboard
+        run: npm test
+
+  frontend-recorder-and-demo:
+    name: Recorder and demo app build and test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            frontend/recorder/package-lock.json
+            test-apps/react-todo/package-lock.json
+
+      - name: Install recorder dependencies
+        working-directory: frontend/recorder
+        run: npm ci
+
+      - name: Typecheck recorder
+        working-directory: frontend/recorder
+        run: npm run typecheck
+
+      - name: Build recorder
+        working-directory: frontend/recorder
+        run: npm run build
+
+      - name: Test recorder
+        working-directory: frontend/recorder
+        run: npm test
+
+      - name: Install react-todo dependencies
+        working-directory: test-apps/react-todo
+        run: npm ci
+
+      - name: Typecheck react-todo
+        working-directory: test-apps/react-todo
+        run: npm run typecheck
+
+      - name: Build react-todo
+        working-directory: test-apps/react-todo
+        run: npm run build
+
+      - name: Test react-todo
+        working-directory: test-apps/react-todo
+        run: npm test
+
+  operator:
+    name: Operator build and test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: operator
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: operator/go.mod
+          cache-dependency-path: operator/go.sum
+
+      - name: Vet operator
+        run: go vet ./...
+
+      - name: Build operator
+        run: go build ./...
+
+      - name: Test operator
+        run: go test ./...
