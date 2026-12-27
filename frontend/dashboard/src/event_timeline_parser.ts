@@ -3,25 +3,30 @@ import {
   CUSTOM_EVENT_TAG_CONSOLE,
   CUSTOM_EVENT_TAG_NETWORK,
   HTTP_STATUS_ERROR_THRESHOLD,
+  INPUT_COALESCE_WINDOW_MS,
   RRWEB_CUSTOM_EVENT_TYPE,
+  RRWEB_FULL_SNAPSHOT_TYPE,
+  RRWEB_INCREMENTAL_SNAPSHOT_TYPE,
+  RRWEB_MOUSE_CLICK,
+  RRWEB_MOUSE_CONTEXT_MENU,
+  RRWEB_MOUSE_DBL_CLICK,
+  RRWEB_SOURCE_INPUT,
+  RRWEB_SOURCE_MOUSE_INTERACTION,
+  RRWEB_SOURCE_MUTATION,
 } from './constants';
+import { InteractionAction } from './enums/interaction_action';
 import { TimelineEntryKind } from './enums/timeline_entry_kind';
+import { RrwebNodeIndex } from './rrweb_node_index';
 import type { TimelineEntry } from './types/timeline_entry';
 
 export type { TimelineEntry } from './types/timeline_entry';
 
-interface RawCustomEvent {
-  type: number;
-  timestamp: number;
-  data: {
-    tag: string;
-    payload?: Record<string, unknown>;
-  };
-}
+const MASKED_PASSWORD_VALUE = '••••••';
+const CHECKABLE_INPUT_TYPES = new Set(['checkbox', 'radio']);
 
 /**
- * Extracts console and network custom events (`type === 5`) from a raw `rrweb` event stream,
- * computing playback-relative offsets (`offsetMs`) and error flags.
+ * Extracts console, network, and user interaction entries (clicks, inputs, toggles) from a raw
+ * `rrweb` event stream, computing playback-relative offsets (`offsetMs`) and error flags.
  *
  * @param events - Chronological array of raw `rrweb` JSON events for a session.
  * @returns Normalized `TimelineEntry` items in chronological order.
@@ -36,18 +41,34 @@ export function parseTimelineEntries(events: unknown[]): TimelineEntry[] {
   }
 
   const baseTimestamp = resolveBaseTimestamp(events);
+  const nodeIndex = new RrwebNodeIndex();
   const entries: TimelineEntry[] = [];
 
   for (let index = 0; index < events.length; index += 1) {
-    const customEvent = asCustomEvent(events[index]);
-    if (!customEvent) {
+    const rawEvent = events[index];
+    if (!isRecord(rawEvent) || typeof rawEvent.timestamp !== 'number') {
       continue;
     }
 
-    const offsetMs = Math.max(0, customEvent.timestamp - baseTimestamp);
-    const parsed = buildTimelineEntry(customEvent, offsetMs, index);
-    if (parsed) {
-      entries.push(parsed);
+    const offsetMs = Math.max(0, rawEvent.timestamp - baseTimestamp);
+    const data = isRecord(rawEvent.data) ? rawEvent.data : null;
+
+    if (rawEvent.type === RRWEB_FULL_SNAPSHOT_TYPE && data) {
+      nodeIndex.ingestFullSnapshot(data.node);
+      continue;
+    }
+
+    if (rawEvent.type === RRWEB_CUSTOM_EVENT_TYPE && data && typeof data.tag === 'string') {
+      const payload = isRecord(data.payload) ? data.payload : {};
+      const customEntry = buildCustomEntry(data.tag, payload, rawEvent.timestamp, offsetMs, index);
+      if (customEntry) {
+        entries.push(customEntry);
+      }
+      continue;
+    }
+
+    if (rawEvent.type === RRWEB_INCREMENTAL_SNAPSHOT_TYPE && data) {
+      processIncrementalSnapshot(data, rawEvent.timestamp, offsetMs, index, nodeIndex, entries);
     }
   }
 
@@ -62,42 +83,188 @@ function resolveBaseTimestamp(events: unknown[]): number {
   return 0;
 }
 
-function asCustomEvent(candidate: unknown): RawCustomEvent | null {
-  if (!isRecord(candidate)) {
-    return null;
-  }
-  if (candidate.type !== RRWEB_CUSTOM_EVENT_TYPE || typeof candidate.timestamp !== 'number') {
-    return null;
-  }
-  if (!isRecord(candidate.data) || typeof candidate.data.tag !== 'string') {
-    return null;
+function processIncrementalSnapshot(
+  data: Record<string, unknown>,
+  timestamp: number,
+  offsetMs: number,
+  index: number,
+  nodeIndex: RrwebNodeIndex,
+  entries: TimelineEntry[],
+): void {
+  const source = data.source;
+  if (source === RRWEB_SOURCE_MUTATION) {
+    nodeIndex.ingestMutation(data);
+    return;
   }
 
-  return {
-    type: candidate.type,
-    timestamp: candidate.timestamp,
-    data: {
-      tag: candidate.data.tag,
-      payload: isRecord(candidate.data.payload) ? candidate.data.payload : undefined,
-    },
-  };
+  if (source === RRWEB_SOURCE_MOUSE_INTERACTION) {
+    const entry = parseMouseInteractionEntry(data, timestamp, offsetMs, index, nodeIndex);
+    if (entry) {
+      entries.push(entry);
+    }
+    return;
+  }
+
+  if (source === RRWEB_SOURCE_INPUT) {
+    appendInputInteractionEntry(data, timestamp, offsetMs, index, nodeIndex, entries);
+  }
 }
 
-function buildTimelineEntry(
-  event: RawCustomEvent,
+function buildCustomEntry(
+  tag: string,
+  payload: Record<string, unknown>,
+  timestamp: number,
   offsetMs: number,
   index: number,
 ): TimelineEntry | null {
-  const payload = event.data.payload ?? {};
-  const id = `${event.data.tag}-${event.timestamp}-${index}`;
-
-  if (event.data.tag === CUSTOM_EVENT_TAG_CONSOLE) {
-    return parseConsoleEntry(id, event.timestamp, offsetMs, payload);
+  const id = `${tag}-${timestamp}-${index}`;
+  if (tag === CUSTOM_EVENT_TAG_CONSOLE) {
+    return parseConsoleEntry(id, timestamp, offsetMs, payload);
   }
-  if (event.data.tag === CUSTOM_EVENT_TAG_NETWORK) {
-    return parseNetworkEntry(id, event.timestamp, offsetMs, payload);
+  if (tag === CUSTOM_EVENT_TAG_NETWORK) {
+    return parseNetworkEntry(id, timestamp, offsetMs, payload);
   }
   return null;
+}
+
+function parseMouseInteractionEntry(
+  data: Record<string, unknown>,
+  timestamp: number,
+  offsetMs: number,
+  index: number,
+  nodeIndex: RrwebNodeIndex,
+): TimelineEntry | null {
+  const action = mapMouseInteractionAction(data.type);
+  if (!action || typeof data.id !== 'number') {
+    return null;
+  }
+
+  const targetLabel = nodeIndex.describeNode(data.id);
+  const verb = formatMouseActionVerb(action);
+
+  return {
+    id: `interaction-${action}-${timestamp}-${index}`,
+    kind: TimelineEntryKind.Interaction,
+    timestamp,
+    offsetMs,
+    isError: false,
+    interactionAction: action,
+    targetLabel,
+    targetNodeId: data.id,
+    summary: `${verb} ${targetLabel}`,
+  };
+}
+
+function appendInputInteractionEntry(
+  data: Record<string, unknown>,
+  timestamp: number,
+  offsetMs: number,
+  index: number,
+  nodeIndex: RrwebNodeIndex,
+  entries: TimelineEntry[],
+): void {
+  if (typeof data.id !== 'number') {
+    return;
+  }
+
+  const targetLabel = nodeIndex.describeNode(data.id);
+  const inputType = nodeIndex.getInputType(data.id);
+  const isCheckable = inputType !== null && CHECKABLE_INPUT_TYPES.has(inputType);
+
+  if (isCheckable) {
+    const isChecked = data.isChecked === true;
+    const action = isChecked ? InteractionAction.Check : InteractionAction.Uncheck;
+    entries.push({
+      id: `interaction-${action}-${timestamp}-${index}`,
+      kind: TimelineEntryKind.Interaction,
+      timestamp,
+      offsetMs,
+      isError: false,
+      interactionAction: action,
+      targetLabel,
+      targetNodeId: data.id,
+      summary: `${isChecked ? 'Checked' : 'Unchecked'} ${targetLabel}`,
+    });
+    return;
+  }
+
+  const rawText = typeof data.text === 'string' ? data.text : '';
+  const displayValue = inputType === 'password' ? MASKED_PASSWORD_VALUE : rawText;
+  const previous = entries[entries.length - 1];
+
+  if (shouldCoalesceInput(previous, data.id, offsetMs)) {
+    const lastOffset = previous.endOffsetMs ?? previous.offsetMs;
+    previous.endOffsetMs = Math.max(lastOffset, offsetMs);
+    previous.inputValue = displayValue;
+    previous.summary = formatInputSummary(displayValue, targetLabel);
+    return;
+  }
+
+  entries.push({
+    id: `interaction-input-${timestamp}-${index}`,
+    kind: TimelineEntryKind.Interaction,
+    timestamp,
+    offsetMs,
+    endOffsetMs: offsetMs,
+    isError: false,
+    interactionAction: InteractionAction.Input,
+    targetLabel,
+    inputValue: displayValue,
+    targetNodeId: data.id,
+    summary: formatInputSummary(displayValue, targetLabel),
+  });
+}
+
+function shouldCoalesceInput(
+  previous: TimelineEntry | undefined,
+  nodeId: number,
+  currentOffsetMs: number,
+): previous is TimelineEntry {
+  if (!previous) {
+    return false;
+  }
+  if (
+    previous.kind !== TimelineEntryKind.Interaction ||
+    previous.interactionAction !== InteractionAction.Input
+  ) {
+    return false;
+  }
+  if (previous.targetNodeId !== nodeId) {
+    return false;
+  }
+  const previousEnd = previous.endOffsetMs ?? previous.offsetMs;
+  return currentOffsetMs - previousEnd <= INPUT_COALESCE_WINDOW_MS;
+}
+
+function mapMouseInteractionAction(rawType: unknown): InteractionAction | null {
+  switch (rawType) {
+    case RRWEB_MOUSE_CLICK:
+      return InteractionAction.Click;
+    case RRWEB_MOUSE_DBL_CLICK:
+      return InteractionAction.DblClick;
+    case RRWEB_MOUSE_CONTEXT_MENU:
+      return InteractionAction.ContextMenu;
+    default:
+      return null;
+  }
+}
+
+function formatMouseActionVerb(action: InteractionAction): string {
+  switch (action) {
+    case InteractionAction.DblClick:
+      return 'Double-clicked';
+    case InteractionAction.ContextMenu:
+      return 'Right-clicked';
+    default:
+      return 'Clicked';
+  }
+}
+
+function formatInputSummary(displayValue: string, targetLabel: string): string {
+  if (displayValue.length === 0) {
+    return `Cleared ${targetLabel}`;
+  }
+  return `Typed "${displayValue}" in ${targetLabel}`;
 }
 
 function parseConsoleEntry(
@@ -133,7 +300,10 @@ function parseNetworkEntry(
   const method = typeof payload.method === 'string' ? payload.method : 'GET';
   const url = typeof payload.url === 'string' ? payload.url : '';
   const status = typeof payload.status === 'number' ? payload.status : null;
-  const ok = typeof payload.ok === 'boolean' ? payload.ok : status !== null && status < HTTP_STATUS_ERROR_THRESHOLD;
+  const ok =
+    typeof payload.ok === 'boolean'
+      ? payload.ok
+      : status !== null && status < HTTP_STATUS_ERROR_THRESHOLD;
   const durationMs = typeof payload.durationMs === 'number' ? payload.durationMs : undefined;
   const error = typeof payload.error === 'string' ? payload.error : null;
 

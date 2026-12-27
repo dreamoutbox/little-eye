@@ -105,6 +105,8 @@ export function SessionReplayView({
 
   const timelineEntries = useMemo(() => parseTimelineEntries(events), [events]);
 
+  const sessionStartMs = useMemo(() => resolveFirstEventTimestamp(events, sessionMeta), [events, sessionMeta]);
+
   const handleSeek = useCallback((offsetMs: number) => {
     setCurrentOffsetMs(offsetMs);
     playerHandleRef.current?.seekToMs(offsetMs);
@@ -181,22 +183,38 @@ export function SessionReplayView({
 
       {!isLoading && !errorMessage ? (
         <div className="replay-workspace">
-          <div className="replay-stage card">
+          <div className="replay-stage">
             <RrwebPlayerWidget
               ref={playerHandleRef}
               events={events}
+              timelineEntries={timelineEntries}
               onTimeUpdate={setCurrentOffsetMs}
             />
           </div>
           <TimelineSidePanel
             entries={timelineEntries}
             currentOffsetMs={currentOffsetMs}
+            sessionStartMs={sessionStartMs}
             onSeek={handleSeek}
           />
         </div>
       ) : null}
     </section>
   );
+}
+
+function resolveFirstEventTimestamp(
+  events: unknown[],
+  sessionMeta: SessionSummary | null,
+): number | null {
+  const first = events[0];
+  if (typeof first === 'object' && first !== null && 'timestamp' in first) {
+    const ts = (first as { timestamp: unknown }).timestamp;
+    if (typeof ts === 'number' && Number.isFinite(ts)) {
+      return ts;
+    }
+  }
+  return sessionMeta?.started_at ?? null;
 }
 
 function resolveIdentityLabel(session?: SessionSummary | null): string {

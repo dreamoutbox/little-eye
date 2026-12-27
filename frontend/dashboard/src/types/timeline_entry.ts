@@ -1,17 +1,20 @@
+import type { InteractionAction } from '../enums/interaction_action';
 import type { TimelineEntryKind } from '../enums/timeline_entry_kind';
 
 /**
- * Normalized console or network event extracted from an `rrweb` event stream for timeline display.
+ * Normalized console, network, or user interaction event extracted from an `rrweb` stream.
  */
 export interface TimelineEntry {
   /** Stable deterministic key for React list rendering. */
   id: string;
-  /** Entry category (`console` or `network`). */
+  /** Entry category (`console`, `network`, or `interaction`). */
   kind: TimelineEntryKind;
   /** Original event timestamp in Unix epoch milliseconds. */
   timestamp: number;
   /** Offset from the session's first event timestamp in milliseconds (`>= 0`). */
   offsetMs: number;
+  /** End offset in milliseconds for coalesced entries such as consecutive typing. */
+  endOffsetMs?: number;
   /** Whether the entry represents an error condition. */
   isError: boolean;
   /** Concise human-readable summary for list display. */
@@ -34,4 +37,12 @@ export interface TimelineEntry {
   durationMs?: number;
   /** Error message when a network call failed, otherwise `null`. */
   error?: string | null;
+  /** Interaction action when `kind === TimelineEntryKind.Interaction`. */
+  interactionAction?: InteractionAction;
+  /** Readable target element descriptor (e.g. `button "Add Todo"`). */
+  targetLabel?: string;
+  /** Final entered value for text inputs (masked for password inputs). */
+  inputValue?: string;
+  /** Original `rrweb` node id of the interacted element. */
+  targetNodeId?: number;
 }

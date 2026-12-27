@@ -46,6 +46,68 @@ export function formatDurationMs(startedAtMs: number, endedAtMs: number): string
 }
 
 /**
+ * Formats a Unix epoch millisecond timestamp as local wall-clock time `HH:MM:SS`.
+ *
+ * @param epochMs - Timestamp in Unix epoch milliseconds.
+ * @returns Clock time string (e.g. `09:10:00`), or `-` if invalid.
+ * @example
+ * ```ts
+ * formatClockTime(1700000000000);
+ * ```
+ */
+export function formatClockTime(epochMs: number): string {
+  if (!Number.isFinite(epochMs)) {
+    return '-';
+  }
+  const date = new Date(epochMs);
+  return `${padTwo(date.getHours())}:${padTwo(date.getMinutes())}:${padTwo(date.getSeconds())}`;
+}
+
+/**
+ * Formats a Unix epoch millisecond timestamp as local wall-clock time `HH:MM:SS.mmm`.
+ *
+ * @param epochMs - Timestamp in Unix epoch milliseconds.
+ * @returns Wall-clock time string (e.g. `09:12:04.250`), or `-` if invalid.
+ * @example
+ * ```ts
+ * formatWallClockTime(1700000000250);
+ * ```
+ */
+export function formatWallClockTime(epochMs: number): string {
+  if (!Number.isFinite(epochMs)) {
+    return '-';
+  }
+  const date = new Date(epochMs);
+  const hours = padTwo(date.getHours());
+  const minutes = padTwo(date.getMinutes());
+  const seconds = padTwo(date.getSeconds());
+  const millis = String(date.getMilliseconds()).padStart(MS_PAD_LENGTH, '0');
+  return `${hours}:${minutes}:${seconds}.${millis}`;
+}
+
+/**
+ * Formats a playback duration or offset in milliseconds as `MM:SS` (or `H:MM:SS` over an hour).
+ *
+ * @param durationMs - Duration in milliseconds.
+ * @returns Compact clock label suitable for the replay scrubber.
+ * @example
+ * ```ts
+ * formatShortDuration(77_000); // '01:17'
+ * ```
+ */
+export function formatShortDuration(durationMs: number): string {
+  const clamped = Math.max(0, Math.floor(durationMs));
+  const totalSeconds = Math.floor(clamped / MS_PER_SECOND);
+  const hours = Math.floor(totalSeconds / (SECONDS_PER_MINUTE * SECONDS_PER_MINUTE));
+  const minutes = Math.floor(totalSeconds / SECONDS_PER_MINUTE) % SECONDS_PER_MINUTE;
+  const seconds = totalSeconds % SECONDS_PER_MINUTE;
+  if (hours > 0) {
+    return `${hours}:${padTwo(minutes)}:${padTwo(seconds)}`;
+  }
+  return `${padTwo(minutes)}:${padTwo(seconds)}`;
+}
+
+/**
  * Formats a replay playback offset in milliseconds as `+MM:SS.mmm`.
  *
  * @param offsetMs - Offset from session start in milliseconds.

@@ -1,6 +1,8 @@
 export type { DailyStats } from './types/daily_stats';
 export type { DashboardSettings } from './types/dashboard_settings';
 export type { DeleteSessionResponse } from './types/delete_session_response';
+export type { InactivePeriod } from './types/inactive_period';
+export type { ParsedTimeBound } from './types/parsed_time_bound';
 export type { RrwebPlayerHandle } from './types/rrweb_player_handle';
 export type { SessionEventsResponse } from './types/session_events_response';
 export type { SessionSummary } from './types/session_summary';
