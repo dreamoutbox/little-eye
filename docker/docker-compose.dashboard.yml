@@ -1,8 +1,7 @@
 services:
   dashboard:
-    build:
-      context: ..
-      dockerfile: docker/dashboard.Dockerfile
+    image: little-eye/dashboard:${IMAGE_TAG:-local}
+    pull_policy: never
     ports:
       - "3000:80"
     healthcheck:

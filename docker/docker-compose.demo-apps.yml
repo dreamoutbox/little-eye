@@ -1,8 +1,7 @@
 services:
   demo-apps:
-    build:
-      context: ..
-      dockerfile: docker/demo-apps.Dockerfile
+    image: little-eye/demo-apps:${IMAGE_TAG:-local}
+    pull_policy: never
     ports:
       - "5174:80"
     healthcheck:

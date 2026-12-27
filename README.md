@@ -44,20 +44,22 @@ cargo clippy --workspace --all-targets -- -D warnings
 
 Compose files live under `docker/` and are layered together by the helper scripts:
 
-- `docker/docker-compose.base.yml`: Base infrastructure services — ClickHouse, Kafka (KRaft mode), `kafka-init` topic bootstrapper, and Kafka UI.
-- `docker/docker-compose.dev.yml`: Core backend services under active development — `ingest-server`, `trace-consumer`, and `api-server`.
+- `docker/docker-compose.base.yml`: Base infrastructure services — ClickHouse, Kafka (KRaft mode), and Kafka UI.
+- `docker/docker-compose.dev.yml`: Core backend services under active development — `ingest-server`, `trace-consumer`, and `api-server` (using pre-built `little-eye/*:local` images connected to single-node ClickHouse).
+- `docker/docker-compose.dev-cluster.yml`: Core backend services wired to an existing external ClickHouse cluster (`clickhouse-cluster_clickhouse_net`), disabling single-node ClickHouse.
 - `docker/docker-compose.dashboard.yml`: Admin session-replay web dashboard (`dashboard`, served via nginx).
 - `docker/docker-compose.demo-apps.yml`: Containerized demo applications (`demo-apps`, served via nginx at `/react-todo` and `/static-todo`) used for manual end-to-end trace testing.
 
 ### Scripts (`./scripts`)
 
-- `scripts/compose-files.sh`: Shared file-list definition (`COMPOSE_FILE_ARGS`) sourced by the other compose scripts so all four compose files stay in sync.
-- `scripts/dev-up.sh`: Brings up the combined stack (`up -d --wait --remove-orphans`) and ensures the Kafka topic exists. Pass `--build` to rebuild images before starting.
-- `scripts/dev-down.sh`: Stops and removes containers in the combined stack. Pass `-v` or `--volumes` to also remove ClickHouse and Kafka data volumes.
+- `scripts/dev-up.sh`: Ensures local images exist (or rebuilds all with `--build`), starts base infrastructure, initializes the Kafka topic, and brings up the single-node dev stack.
+- `scripts/dev-down.sh`: Stops and removes containers in the single-node dev stack. Pass `-v` or `--volumes` to also remove ClickHouse and Kafka data volumes.
+- `scripts/dev-cluster-up.sh`: Verifies the external ClickHouse cluster network, ensures/builds local images (`--build`), initializes the replicated ClickHouse schema and Kafka topic, and brings up the cluster dev stack.
+- `scripts/dev-cluster-down.sh`: Stops and removes containers in the cluster dev stack without stopping the external ClickHouse cluster. Pass `-v` or `--volumes` to also remove local Kafka volumes.
 - `scripts/dev-logs.sh`: Streams container logs (`logs -f`) for all services or specific service names (e.g. `./scripts/dev-logs.sh ingest-server trace-consumer`).
-- `scripts/build-images.sh`: Builds Docker images for all services (or specific service names passed as arguments) without starting containers.
-- `scripts/create-topic.sh`: Creates the `trace-events` Kafka topic (6 partitions, idempotent) by running `kafka-topics.sh` inside the `kafka` container from the host.
-- `scripts/kafka-init-topic.sh`: Entrypoint script mounted into the `kafka-init` container to initialize the `trace-events` topic automatically on startup.
+- `scripts/build-images.sh`: Builds local `little-eye/<service>:local` Docker images for all services (or specific service names passed as arguments).
+- `scripts/shared/`: Reusable helper functions (one function per file): `run_dev_compose.sh`, `run_dev_cluster_compose.sh`, `get_image_ref.sh`, `log_info.sh`.
+- `scripts/subs/`: Sub-stage scripts (one task per file): `subs/build/` (`build_image.sh`, `ensure_images.sh`), `subs/kafka/create_topic.sh`, and `subs/clickhouse/` (`check_cluster_network.sh`, `init_cluster_schema.sh`).
 
 ### Services, Ports, and URLs
 

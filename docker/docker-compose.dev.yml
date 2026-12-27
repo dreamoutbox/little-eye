@@ -1,8 +1,7 @@
 services:
   ingest-server:
-    build:
-      context: ..
-      dockerfile: docker/ingest-server.Dockerfile
+    image: little-eye/ingest-server:${IMAGE_TAG:-local}
+    pull_policy: never
     ports:
       - "3001:3001"
     environment:
@@ -10,8 +9,8 @@ services:
       KAFKA_BROKERS: kafka:29092
       RUST_LOG: info
     depends_on:
-      kafka-init:
-        condition: service_completed_successfully
+      kafka:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3001/healthz"]
       interval: 5s
@@ -21,25 +20,23 @@ services:
     restart: unless-stopped
 
   trace-consumer:
-    build:
-      context: ..
-      dockerfile: docker/trace-consumer.Dockerfile
+    image: little-eye/trace-consumer:${IMAGE_TAG:-local}
+    pull_policy: never
     environment:
       KAFKA_BROKERS: kafka:29092
       CLICKHOUSE_URL: http://clickhouse:8123
       CLICKHOUSE_DATABASE: little_eye
       RUST_LOG: info
     depends_on:
-      kafka-init:
-        condition: service_completed_successfully
+      kafka:
+        condition: service_healthy
       clickhouse:
         condition: service_healthy
     restart: unless-stopped
 
   api-server:
-    build:
-      context: ..
-      dockerfile: docker/api-server.Dockerfile
+    image: little-eye/api-server:${IMAGE_TAG:-local}
+    pull_policy: never
     ports:
       - "3002:3002"
     environment:

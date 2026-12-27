@@ -47,16 +47,6 @@ services:
       retries: 15
       start_period: 15s
 
-  kafka-init:
-    image: apache/kafka:3.9.0
-    depends_on:
-      kafka:
-        condition: service_healthy
-    volumes:
-      - ../scripts/kafka-init-topic.sh:/usr/local/bin/kafka-init-topic.sh:ro
-    entrypoint: ["/usr/local/bin/kafka-init-topic.sh"]
-    restart: "no"
-
   kafka-ui:
     image: provectuslabs/kafka-ui:latest
     ports:

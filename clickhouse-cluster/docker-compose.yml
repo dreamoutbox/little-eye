@@ -1,0 +1,57 @@
+services:
+  clickhouse-keeper-1:
+    image: ${CLICKHOUSE_KEEPER_IMAGE:-clickhouse/clickhouse-keeper:24.8}
+    hostname: clickhouse-keeper-1
+    volumes:
+      - ./config/keeper/keeper-1.xml:/etc/clickhouse-keeper/keeper_config.xml:ro
+      - ./scripts/container/keeper-healthcheck.sh:/usr/local/bin/keeper-healthcheck.sh:ro
+      - keeper_1_data:/var/lib/clickhouse-keeper
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/keeper-healthcheck.sh"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+    networks:
+      - clickhouse_net
+
+  clickhouse-keeper-2:
+    image: ${CLICKHOUSE_KEEPER_IMAGE:-clickhouse/clickhouse-keeper:24.8}
+    hostname: clickhouse-keeper-2
+    volumes:
+      - ./config/keeper/keeper-2.xml:/etc/clickhouse-keeper/keeper_config.xml:ro
+      - ./scripts/container/keeper-healthcheck.sh:/usr/local/bin/keeper-healthcheck.sh:ro
+      - keeper_2_data:/var/lib/clickhouse-keeper
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/keeper-healthcheck.sh"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+    networks:
+      - clickhouse_net
+
+  clickhouse-keeper-3:
+    image: ${CLICKHOUSE_KEEPER_IMAGE:-clickhouse/clickhouse-keeper:24.8}
+    hostname: clickhouse-keeper-3
+    volumes:
+      - ./config/keeper/keeper-3.xml:/etc/clickhouse-keeper/keeper_config.xml:ro
+      - ./scripts/container/keeper-healthcheck.sh:/usr/local/bin/keeper-healthcheck.sh:ro
+      - keeper_3_data:/var/lib/clickhouse-keeper
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/keeper-healthcheck.sh"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+    networks:
+      - clickhouse_net
+
+networks:
+  clickhouse_net:
+    driver: bridge
+
+volumes:
+  keeper_1_data:
+  keeper_2_data:
+  keeper_3_data:
