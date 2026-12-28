@@ -23,9 +23,19 @@ if [[ ! -f "${key}" ]]; then
 fi
 
 log_info "Checking SSH connectivity and Docker prerequisites on ${VPS_USER}@${VPS_IP}..."
-run_vps_ssh 'command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1 && docker compose version >/dev/null 2>&1' < /dev/null || {
+run_vps_ssh 'true' < /dev/null || {
+  echo "Error: Failed to connect to ${VPS_USER}@${VPS_IP} via SSH." >&2
+  echo "Ensure SSH access works with the provided user, IP, port, and key." >&2
+  exit 1
+}
+
+if ! run_vps_ssh 'command -v docker >/dev/null 2>&1' < /dev/null; then
+  "${REPO_ROOT}/scripts/subs/vps/install_remote_docker.sh"
+fi
+
+run_vps_ssh 'docker info >/dev/null 2>&1 && docker compose version >/dev/null 2>&1' < /dev/null || {
   echo "Error: Failed to verify Docker Engine and Docker Compose v2 on ${VPS_USER}@${VPS_IP}." >&2
-  echo "Ensure SSH access works and the user can run 'docker' and 'docker compose'." >&2
+  echo "Ensure the user can run 'docker' and 'docker compose'." >&2
   exit 1
 }
 

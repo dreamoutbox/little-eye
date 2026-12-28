@@ -60,4 +60,4 @@ echo "  Query API:     http://${VPS_IP}:${api_port}/healthz"
 if [[ "${skip_demo_apps}" != "true" ]]; then
   echo "  Demo Apps:     http://${VPS_IP}:${demo_apps_port}/react-todo/ , http://${VPS_IP}:${demo_apps_port}/static-todo/"
 fi
-echo "  Kafka UI:      ssh -L ${kafka_ui_port}:127.0.0.1:${kafka_ui_port} -i ${VPS_KEY} -p ${VPS_PORT:-22} ${VPS_USER}@${VPS_IP}"
+echo "  Kafka UI:      ssh -N -L ${kafka_ui_port}:127.0.0.1:${kafka_ui_port} -i ${VPS_KEY} -p ${VPS_PORT:-22} ${VPS_USER}@${VPS_IP}  (then open http://127.0.0.1:${kafka_ui_port})"

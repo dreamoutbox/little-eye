@@ -15,7 +15,7 @@
 #       --remote-dir <dir>          Deployment directory on the VPS (default: /opt/little-eye)
 #       --registry <prefix>         Image registry prefix (e.g. ghcr.io/org/little-eye)
 #       --tag <tag>                 Image tag to deploy (default: latest)
-#       --env-file <path>           Local .env file to upload instead of generating from .env.example
+#       --env-file <path>           Local .env file to upload (default: examples/vps/.env if present)
 #       --registry-user <user>      Registry username for remote docker login
 #       --registry-pass-env <var>   Local env var name holding the registry token/password
 #       --skip-demo-apps            Skip deploying docker-compose.demo-apps.yml
@@ -121,6 +121,10 @@ if [[ -z "${vps_user}" ]] || [[ -z "${vps_ip}" ]] || [[ -z "${vps_key}" ]]; then
   echo "Error: --user, --ip, and --key are required." >&2
   echo "Run '$0 --help' for usage." >&2
   exit 1
+fi
+
+if [[ -z "${env_file}" ]] && [[ -z "${image_registry}" ]] && [[ -f "${REPO_ROOT}/examples/vps/.env" ]]; then
+  env_file="${REPO_ROOT}/examples/vps/.env"
 fi
 
 export VPS_USER="${vps_user}"
