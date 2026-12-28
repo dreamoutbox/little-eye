@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { CONSOLE_WARN_LEVEL, HTTP_STATUS_ERROR_THRESHOLD } from '../constants';
 import { InteractionAction } from '../enums/interaction_action';
+import { LifecycleEventType } from '../enums/lifecycle_event_type';
 import { TimelineEntryKind } from '../enums/timeline_entry_kind';
 import { TimelineFilter } from '../enums/timeline_filter';
 import { formatOffsetMs, formatWallClockTime } from '../formatters';
@@ -12,6 +13,7 @@ const FILTER_OPTIONS: ReadonlyArray<{ filter: TimelineFilter; label: string }> =
   { filter: TimelineFilter.Console, label: 'Console' },
   { filter: TimelineFilter.Network, label: 'Network' },
   { filter: TimelineFilter.Interactions, label: 'Interactions' },
+  { filter: TimelineFilter.Lifecycle, label: 'Lifecycle' },
   { filter: TimelineFilter.Errors, label: 'Errors' },
 ];
 
@@ -226,7 +228,7 @@ export function TimelineSidePanel({
 
         {filteredEntries.length === 0 ? (
           <div className="devtools-empty">
-            No matching console, network, or interaction events in this session.
+            No matching console, network, interaction, or lifecycle events in this session.
           </div>
         ) : (
           <ul className="devtools-log-list">
@@ -243,6 +245,7 @@ export function TimelineSidePanel({
                 entry.isError ? 'is-error' : '',
                 isWarn ? 'is-warn' : '',
                 entry.kind === TimelineEntryKind.Interaction ? 'is-interaction' : '',
+                entry.kind === TimelineEntryKind.Lifecycle ? 'is-lifecycle' : '',
                 isReached ? 'is-reached' : 'is-upcoming',
                 isActive ? 'is-current' : '',
               ]
@@ -312,6 +315,9 @@ function EntryGlyph({ entry, isWarn }: { entry: TimelineEntry; isWarn: boolean }
   if (entry.kind === TimelineEntryKind.Interaction) {
     return <span className="dt-glyph is-interaction">&bull;</span>;
   }
+  if (entry.kind === TimelineEntryKind.Lifecycle) {
+    return <span className="dt-glyph is-lifecycle">&#8635;</span>;
+  }
   return <span className="dt-glyph is-console">&rsaquo;</span>;
 }
 
@@ -352,6 +358,16 @@ function EntryDetails({ entry }: { entry: TimelineEntry }) {
     return <pre className="devtools-details">{JSON.stringify(details, null, 2)}</pre>;
   }
 
+  if (entry.kind === TimelineEntryKind.Lifecycle) {
+    const lifecycleDetails = {
+      event: entry.lifecycleType,
+      url: entry.url,
+      time: formatWallClockTime(entry.timestamp),
+      offset: formatOffsetMs(entry.offsetMs),
+    };
+    return <pre className="devtools-details">{JSON.stringify(lifecycleDetails, null, 2)}</pre>;
+  }
+
   const interactionDetails = {
     action: entry.interactionAction,
     target: entry.targetLabel,
@@ -384,6 +400,8 @@ function matchesTimelineFilter(entry: TimelineEntry, filter: TimelineFilter): bo
       return entry.kind === TimelineEntryKind.Network;
     case TimelineFilter.Interactions:
       return entry.kind === TimelineEntryKind.Interaction;
+    case TimelineFilter.Lifecycle:
+      return entry.kind === TimelineEntryKind.Lifecycle;
     case TimelineFilter.Errors:
       return entry.isError;
   }
@@ -401,6 +419,7 @@ function matchesSearchQuery(entry: TimelineEntry, query: string): boolean {
     entry.error ?? '',
     entry.targetLabel ?? '',
     entry.inputValue ?? '',
+    entry.lifecycleType ?? '',
   ];
   return haystackParts.join(' ').toLowerCase().includes(query);
 }
@@ -421,6 +440,7 @@ function countEntriesByFilter(entries: TimelineEntry[]): Record<TimelineFilter, 
   let consoleCount = 0;
   let networkCount = 0;
   let interactionCount = 0;
+  let lifecycleCount = 0;
   let errorCount = 0;
 
   for (const entry of entries) {
@@ -430,6 +450,8 @@ function countEntriesByFilter(entries: TimelineEntry[]): Record<TimelineFilter, 
       networkCount += 1;
     } else if (entry.kind === TimelineEntryKind.Interaction) {
       interactionCount += 1;
+    } else if (entry.kind === TimelineEntryKind.Lifecycle) {
+      lifecycleCount += 1;
     }
     if (entry.isError) {
       errorCount += 1;
@@ -441,6 +463,7 @@ function countEntriesByFilter(entries: TimelineEntry[]): Record<TimelineFilter, 
     [TimelineFilter.Console]: consoleCount,
     [TimelineFilter.Network]: networkCount,
     [TimelineFilter.Interactions]: interactionCount,
+    [TimelineFilter.Lifecycle]: lifecycleCount,
     [TimelineFilter.Errors]: errorCount,
   };
 }
@@ -451,6 +474,12 @@ function formatEntryBadge(entry: TimelineEntry): string {
   }
   if (entry.kind === TimelineEntryKind.Network) {
     return entry.transport ? `net:${entry.transport}` : 'network';
+  }
+  if (entry.kind === TimelineEntryKind.Lifecycle) {
+    if (entry.lifecycleType === LifecycleEventType.PageReload) {
+      return 'page.reload';
+    }
+    return 'lifecycle';
   }
   return entry.interactionAction ?? InteractionAction.Click;
 }
@@ -467,6 +496,9 @@ function resolveBadgeClass(entry: TimelineEntry, isWarn: boolean): string {
   }
   if (entry.kind === TimelineEntryKind.Interaction) {
     return 'is-interaction';
+  }
+  if (entry.kind === TimelineEntryKind.Lifecycle) {
+    return 'is-lifecycle';
   }
   return 'is-console';
 }
@@ -500,6 +532,9 @@ function hasExpandableDetails(entry: TimelineEntry): boolean {
     return true;
   }
   if (entry.kind === TimelineEntryKind.Interaction) {
+    return true;
+  }
+  if (entry.kind === TimelineEntryKind.Lifecycle) {
     return true;
   }
   return Array.isArray(entry.args) && entry.args.length > 0;

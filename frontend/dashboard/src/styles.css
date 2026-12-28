@@ -684,6 +684,11 @@ code {
   height: 7px;
 }
 
+.replay-marker.is-lifecycle {
+  background: #c58af9;
+  z-index: 2;
+}
+
 .replay-scrubber-thumb {
   position: absolute;
   top: 50%;
@@ -1034,8 +1039,6 @@ code {
 }
 
 .devtools-table-wrap {
-  max-height: 380px;
-  overflow-y: auto;
   overflow-x: auto;
   background-color: #202124;
 }
@@ -1091,6 +1094,11 @@ code {
   border-left-color: #fdd663;
 }
 
+.devtools-row.is-lifecycle {
+  background-color: rgba(197, 138, 249, 0.08);
+  border-left-color: #c58af9;
+}
+
 .devtools-row.is-current {
   background-color: rgba(138, 180, 248, 0.16);
   border-left-color: #8ab4f8;
@@ -1141,6 +1149,10 @@ code {
   color: #81c995;
 }
 
+.dt-glyph.is-lifecycle {
+  color: #c58af9;
+}
+
 .dt-glyph.is-console {
   color: #9aa0a6;
 }
@@ -1181,6 +1193,11 @@ code {
 .dt-badge.is-interaction {
   background: rgba(129, 201, 149, 0.16);
   color: #81c995;
+}
+
+.dt-badge.is-lifecycle {
+  background: rgba(197, 138, 249, 0.16);
+  color: #c58af9;
 }
 
 .dt-badge.is-warn {

@@ -1,13 +1,14 @@
 import type { InteractionAction } from '../enums/interaction_action';
+import type { LifecycleEventType } from '../enums/lifecycle_event_type';
 import type { TimelineEntryKind } from '../enums/timeline_entry_kind';
 
 /**
- * Normalized console, network, or user interaction event extracted from an `rrweb` stream.
+ * Normalized console, network, user interaction, or page lifecycle event extracted from an `rrweb` stream.
  */
 export interface TimelineEntry {
   /** Stable deterministic key for React list rendering. */
   id: string;
-  /** Entry category (`console`, `network`, or `interaction`). */
+  /** Entry category (`console`, `network`, `interaction`, or `lifecycle`). */
   kind: TimelineEntryKind;
   /** Original event timestamp in Unix epoch milliseconds. */
   timestamp: number;
@@ -45,4 +46,6 @@ export interface TimelineEntry {
   inputValue?: string;
   /** Original `rrweb` node id of the interacted element. */
   targetNodeId?: number;
+  /** Page lifecycle variant when `kind === TimelineEntryKind.Lifecycle`. */
+  lifecycleType?: LifecycleEventType;
 }

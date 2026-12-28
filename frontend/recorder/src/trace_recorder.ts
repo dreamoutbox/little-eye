@@ -3,10 +3,13 @@ import { BatchTransport } from './batch_transport';
 import { ConsoleCapture } from './console_capture';
 import { DEFAULT_FLUSH_INTERVAL_MS, DEFAULT_MAX_BATCH_SIZE } from './constants';
 import { CustomEventTag } from './enums/custom_event_tag';
+import { LifecycleEventType } from './enums/lifecycle_event_type';
 import { classifyRrwebEvent } from './event_classifier';
 import { IdentityStorage } from './identity_storage';
 import type { IngestBatchPayload } from './ingest_batch_payload';
+import type { LifecycleEventPayload } from './lifecycle_event_payload';
 import { NetworkCapture } from './network_capture';
+import { consumePageReloadDetection } from './page_reload_detector';
 import type { RecorderConfig } from './recorder_config';
 import type { WireTraceEvent } from './wire_trace_event';
 
@@ -107,6 +110,7 @@ export class TraceRecorder {
     };
 
     this.stopRrweb = record(rrwebOpts);
+    this.emitReloadIfDetected();
     this.consoleCapture?.install();
     this.networkCapture?.install();
     this.startFlushTimer();
@@ -210,6 +214,18 @@ export class TraceRecorder {
     if (this.buffer.length >= this.maxBatchSize) {
       void this.flush();
     }
+  }
+
+  private emitReloadIfDetected(): void {
+    if (!consumePageReloadDetection()) {
+      return;
+    }
+    const payload: LifecycleEventPayload = {
+      type: LifecycleEventType.PageReload,
+      url: readCurrentUrl(),
+      timestamp: Date.now(),
+    };
+    this.emitCustomEvent(CustomEventTag.Lifecycle, payload);
   }
 
   private emitCustomEvent(tag: CustomEventTag, payload: unknown): void {

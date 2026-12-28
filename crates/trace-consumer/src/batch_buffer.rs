@@ -175,12 +175,18 @@ impl BatchBuffer {
 
         if let Some(existing) = self.sessions.get_mut(&batch.session_id) {
             existing.anon_id = batch.identity.anon_id;
-            existing.started_at = existing.started_at.min(min_ts);
-            existing.ended_at = existing.ended_at.max(max_ts);
+            // Replace placeholder timestamps when the buffered row originated from an identify event.
+            if existing.event_count == 0 {
+                existing.started_at = min_ts;
+                existing.ended_at = max_ts;
+            } else {
+                existing.started_at = existing.started_at.min(min_ts);
+                existing.ended_at = existing.ended_at.max(max_ts);
+            }
             existing.event_count += event_count;
             existing.error_count += error_count;
             existing.ip_address = ip_address;
-            existing.updated_at = updated_at;
+            existing.updated_at = updated_at.max(existing.updated_at);
             if let Some(user_id) = batch.identity.user_id {
                 existing.user_id = Some(user_id);
             }
@@ -214,17 +220,62 @@ impl BatchBuffer {
 
     fn push_identify(&mut self, event: IdentifyEvent) {
         // Fall back to current wall-clock time if client omitted or zeroed the timestamp.
-        let updated_at = if event.timestamp > 0 {
+        let identity_updated_at = if event.timestamp > 0 {
             event.timestamp
         } else {
             now_epoch_ms()
         };
 
+        if let Some(session_id) = event.session_id {
+            // Use the consumer's server clock for `sessions.updated_at` so ordering against
+            // trace-batch session rows is immune to client clock skew.
+            let session_updated_at = now_epoch_ms();
+            self.upsert_session_identity(
+                session_id,
+                &event.anon_id,
+                &event.user_id,
+                session_updated_at,
+            );
+        }
+
         self.identities.push(IdentityRow {
             anon_id: event.anon_id,
             user_id: event.user_id,
-            updated_at,
+            updated_at: identity_updated_at,
         });
+    }
+
+    fn upsert_session_identity(
+        &mut self,
+        session_id: Uuid,
+        anon_id: &str,
+        user_id: &str,
+        updated_at: i64,
+    ) {
+        if let Some(existing) = self.sessions.get_mut(&session_id) {
+            existing.anon_id = anon_id.to_owned();
+            existing.user_id = Some(user_id.to_owned());
+            existing.updated_at = updated_at.max(existing.updated_at);
+            return;
+        }
+
+        self.sessions.insert(
+            session_id,
+            SessionRow {
+                session_id,
+                anon_id: anon_id.to_owned(),
+                started_at: updated_at,
+                ended_at: updated_at,
+                user_agent: String::new(),
+                url: String::new(),
+                event_count: 0,
+                error_count: 0,
+                deleted_at: None,
+                user_id: Some(user_id.to_owned()),
+                ip_address: String::new(),
+                updated_at,
+            },
+        );
     }
 }
 

@@ -349,6 +349,9 @@ function resolveMarkerClass(entry: TimelineEntry): string {
   if (entry.kind === TimelineEntryKind.Interaction) {
     return 'is-interaction';
   }
+  if (entry.kind === TimelineEntryKind.Lifecycle) {
+    return 'is-lifecycle';
+  }
   return 'is-console';
 }
 

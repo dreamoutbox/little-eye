@@ -133,6 +133,59 @@ describe('TraceRecorder', () => {
     expect(beaconMock.mock.calls[0][0]).toBe('http://localhost:3001/v1/trace');
   });
 
+  it('emits a single lifecycle page_reload event on page refresh and deduplicates StrictMode remounts', async () => {
+    const reloadEntry = { type: 'reload' } as PerformanceNavigationTiming;
+    vi.spyOn(performance, 'getEntriesByType').mockReturnValue([reloadEntry]);
+
+    const batches: Array<Record<string, unknown>> = [];
+    globalThis.fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      batches.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return new Response(JSON.stringify({ accepted_events: 1, chunks: 1 }), { status: 202 });
+    }) as unknown as typeof fetch;
+
+    const firstRecorder = TraceRecorder.init({
+      endpoint: 'http://localhost:3001',
+      maxBatchSize: 100,
+      flushIntervalMs: 60_000,
+      captureConsole: false,
+      captureNetwork: false,
+    });
+    activeRecorders.push(firstRecorder);
+    firstRecorder.start();
+    await firstRecorder.flush();
+
+    // Second start in the same reloaded document (e.g. React StrictMode double-mount).
+    const secondRecorder = TraceRecorder.init({
+      endpoint: 'http://localhost:3001',
+      maxBatchSize: 100,
+      flushIntervalMs: 60_000,
+      captureConsole: false,
+      captureNetwork: false,
+    });
+    activeRecorders.push(secondRecorder);
+    secondRecorder.start();
+    await secondRecorder.flush();
+
+    const allEvents = batches.flatMap((batch) =>
+      Array.isArray(batch.events) ? (batch.events as Array<Record<string, unknown>>) : [],
+    );
+    const reloadEvents = allEvents.filter((event) => {
+      if (event.kind !== 'lifecycle') {
+        return false;
+      }
+      const raw = event.raw as { data?: { tag?: string; payload?: { type?: string } } } | undefined;
+      return raw?.data?.tag === 'lifecycle' && raw?.data?.payload?.type === 'page_reload';
+    });
+
+    expect(reloadEvents).toHaveLength(1);
+    const payload = (
+      reloadEvents[0].raw as { data: { payload: { type: string; url: string; timestamp: number } } }
+    ).data.payload;
+    expect(payload.type).toBe('page_reload');
+    expect(typeof payload.url).toBe('string');
+    expect(typeof payload.timestamp).toBe('number');
+  });
+
   it('exposes window.TraceRecorder.init directly from the built IIFE bundle', () => {
     const bundlePath = resolve(import.meta.dirname, '../dist/recorder.global.js');
     const bundleCode = readFileSync(bundlePath, 'utf8');

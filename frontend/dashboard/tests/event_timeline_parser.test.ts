@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { InteractionAction } from '../src/enums/interaction_action';
+import { LifecycleEventType } from '../src/enums/lifecycle_event_type';
 import { TimelineEntryKind } from '../src/enums/timeline_entry_kind';
 import { parseTimelineEntries } from '../src/event_timeline_parser';
 
@@ -288,5 +289,71 @@ describe('parseTimelineEntries', () => {
       targetLabel: 'button "Delete"',
       summary: 'Clicked button "Delete"',
     });
+  });
+
+  it('extracts lifecycle page_reload custom events and ignores unknown lifecycle types', () => {
+    const baseTimestamp = 1_700_000_000_000;
+    const events = [
+      {
+        type: 2,
+        timestamp: baseTimestamp,
+        data: { node: { id: 1, tagName: 'html', childNodes: [] } },
+      },
+      {
+        type: 5,
+        timestamp: baseTimestamp + 1_500,
+        data: {
+          tag: 'lifecycle',
+          payload: {
+            type: 'page_reload',
+            url: 'http://localhost:5174/react-todo/',
+            timestamp: baseTimestamp + 1_500,
+          },
+        },
+      },
+      {
+        type: 5,
+        timestamp: baseTimestamp + 2_000,
+        data: {
+          tag: 'lifecycle',
+          payload: {
+            type: 'page_reload',
+            url: '',
+            timestamp: baseTimestamp + 2_000,
+          },
+        },
+      },
+      {
+        type: 5,
+        timestamp: baseTimestamp + 2_500,
+        data: {
+          tag: 'lifecycle',
+          payload: {
+            type: 'unknown_marker',
+          },
+        },
+      },
+    ];
+
+    const entries = parseTimelineEntries(events);
+    expect(entries).toHaveLength(2);
+
+    expect(entries[0]).toMatchObject({
+      kind: TimelineEntryKind.Lifecycle,
+      lifecycleType: LifecycleEventType.PageReload,
+      offsetMs: 1_500,
+      isError: false,
+      url: 'http://localhost:5174/react-todo/',
+      summary: 'Page refreshed (http://localhost:5174/react-todo/)',
+    });
+
+    expect(entries[1]).toMatchObject({
+      kind: TimelineEntryKind.Lifecycle,
+      lifecycleType: LifecycleEventType.PageReload,
+      offsetMs: 2_000,
+      isError: false,
+      summary: 'Page refreshed',
+    });
+    expect(entries[1].url).toBeUndefined();
   });
 });

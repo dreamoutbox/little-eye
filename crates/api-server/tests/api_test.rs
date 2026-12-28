@@ -15,7 +15,7 @@ use uuid::Uuid;
 use api_server::{
     ApiConfig, ApiError, AppState, ConfigError, CorsOrigins, DailyStats, RepoFuture,
     SessionEventsResponse, SessionRepository, SessionSummary, SessionsQuery, SessionsResponse,
-    StatsSummaryResponse, build_router,
+    StatsSummaryResponse, build_list_sessions_sql, build_router, build_sessions_source_sql,
 };
 
 #[derive(Clone)]
@@ -614,4 +614,46 @@ async fn delete_session_returns_202_and_removes_from_queries() {
     )
     .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[test]
+fn list_sessions_sql_prefers_session_user_id_over_anon_identity_fallback() {
+    let source = build_sessions_source_sql(
+        "max(raw.deleted_at) IS NULL AND sum(raw.event_count) > 0",
+        true,
+    );
+    let list_sql = build_list_sessions_sql(&source);
+
+    assert!(
+        list_sql.contains(
+            "coalesce(nullIf(s.session_user_id, ''), nullIf(i.identity_user_id, '')) AS user_id"
+        ),
+        "expected per-session user_id to take precedence over identities fallback: {list_sql}"
+    );
+    assert!(
+        source.contains(
+            "positionCaseInsensitive(coalesce(nullIf(s.session_user_id, ''), nullIf(i.identity_user_id, ''), ''), ?) > 0"
+        ),
+        "expected search WHERE clause to match per-session user_id precedence: {source}"
+    );
+    assert!(
+        source.contains(
+            "argMaxIf(raw.user_id, raw.updated_at, raw.user_id IS NOT NULL AND raw.user_id != '') AS session_user_id"
+        ),
+        "expected non-null argMaxIf for session_user_id: {source}"
+    );
+    assert!(
+        source.contains("minIf(raw.started_at, raw.event_count > 0)"),
+        "expected minIf(raw.started_at, raw.event_count > 0) so identify-only rows do not skew started_at"
+    );
+    assert!(
+        source.contains("maxIf(raw.ended_at, raw.event_count > 0)"),
+        "expected maxIf(raw.ended_at, raw.event_count > 0) so identify-only rows do not skew ended_at"
+    );
+    // Ensure inner SELECT never aliases an aggregate with the same name as a raw column
+    // (ClickHouse treats SELECT aliases as in-scope within the same SELECT/HAVING -> ILLEGAL_AGGREGATION).
+    assert!(
+        !source.contains("AS event_count") && !source.contains("AS error_count"),
+        "inner SELECT must not shadow raw event_count/error_count columns: {source}"
+    );
 }

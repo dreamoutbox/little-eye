@@ -34,6 +34,7 @@ pub use session_events_response::SessionEventsResponse;
 use session_list_row::SessionListRow;
 pub use session_repository::{
     ClickHouseSessionRepository, RepoFuture, SessionRepository, build_clickhouse_client,
+    build_list_sessions_sql, build_sessions_source_sql,
 };
 pub use session_summary::SessionSummary;
 use session_tombstone_row::SessionTombstoneRow;

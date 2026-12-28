@@ -6,5 +6,6 @@ export enum TimelineFilter {
   Console = 'console',
   Network = 'network',
   Interactions = 'interactions',
+  Lifecycle = 'lifecycle',
   Errors = 'errors',
 }

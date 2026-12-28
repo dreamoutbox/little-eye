@@ -4,4 +4,5 @@
 export enum CustomEventTag {
   Console = 'console',
   Network = 'network',
+  Lifecycle = 'lifecycle',
 }

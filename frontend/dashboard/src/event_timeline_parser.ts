@@ -1,6 +1,7 @@
 import {
   CONSOLE_ERROR_LEVEL,
   CUSTOM_EVENT_TAG_CONSOLE,
+  CUSTOM_EVENT_TAG_LIFECYCLE,
   CUSTOM_EVENT_TAG_NETWORK,
   HTTP_STATUS_ERROR_THRESHOLD,
   INPUT_COALESCE_WINDOW_MS,
@@ -15,6 +16,7 @@ import {
   RRWEB_SOURCE_MUTATION,
 } from './constants';
 import { InteractionAction } from './enums/interaction_action';
+import { LifecycleEventType } from './enums/lifecycle_event_type';
 import { TimelineEntryKind } from './enums/timeline_entry_kind';
 import { RrwebNodeIndex } from './rrweb_node_index';
 import type { TimelineEntry } from './types/timeline_entry';
@@ -123,6 +125,9 @@ function buildCustomEntry(
   }
   if (tag === CUSTOM_EVENT_TAG_NETWORK) {
     return parseNetworkEntry(id, timestamp, offsetMs, payload);
+  }
+  if (tag === CUSTOM_EVENT_TAG_LIFECYCLE) {
+    return parseLifecycleEntry(id, timestamp, offsetMs, payload);
   }
   return null;
 }
@@ -327,6 +332,33 @@ function parseNetworkEntry(
     durationMs,
     error,
     summary: `${method} ${url} -> ${statusLabel}${durationSuffix}${errorSuffix}`.trim(),
+  };
+}
+
+function parseLifecycleEntry(
+  id: string,
+  timestamp: number,
+  offsetMs: number,
+  payload: Record<string, unknown>,
+): TimelineEntry | null {
+  if (payload.type !== LifecycleEventType.PageReload) {
+    return null;
+  }
+
+  const url =
+    typeof payload.url === 'string' && payload.url.trim().length > 0
+      ? payload.url.trim()
+      : undefined;
+
+  return {
+    id,
+    kind: TimelineEntryKind.Lifecycle,
+    timestamp,
+    offsetMs,
+    isError: false,
+    lifecycleType: LifecycleEventType.PageReload,
+    url,
+    summary: url ? `Page refreshed (${url})` : 'Page refreshed',
   };
 }
 

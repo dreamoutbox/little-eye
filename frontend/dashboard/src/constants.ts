@@ -76,6 +76,9 @@ export const CUSTOM_EVENT_TAG_CONSOLE = 'console';
 /** `rrweb` custom event tag emitted for intercepted fetch/XHR requests. */
 export const CUSTOM_EVENT_TAG_NETWORK = 'network';
 
+/** `rrweb` custom event tag emitted for page lifecycle markers such as reloads. */
+export const CUSTOM_EVENT_TAG_LIFECYCLE = 'lifecycle';
+
 /** Console severity level treated as an error entry. */
 export const CONSOLE_ERROR_LEVEL = 'error';
 

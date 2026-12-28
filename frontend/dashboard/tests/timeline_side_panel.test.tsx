@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { TimelineSidePanel } from '../src/components/TimelineSidePanel';
 import { InteractionAction } from '../src/enums/interaction_action';
+import { LifecycleEventType } from '../src/enums/lifecycle_event_type';
 import { TimelineEntryKind } from '../src/enums/timeline_entry_kind';
 import type { TimelineEntry } from '../src/types/timeline_entry';
 
@@ -45,6 +46,16 @@ const SAMPLE_ENTRIES: TimelineEntry[] = [
     targetLabel: 'button "Add Todo"',
     summary: 'Clicked button "Add Todo"',
   },
+  {
+    id: 'lifecycle-1',
+    kind: TimelineEntryKind.Lifecycle,
+    timestamp: makeLocalTime(9, 18, 0),
+    offsetMs: 18_000,
+    isError: false,
+    lifecycleType: LifecycleEventType.PageReload,
+    url: 'http://localhost:5174/react-todo/',
+    summary: 'Page refreshed (http://localhost:5174/react-todo/)',
+  },
 ];
 
 describe('TimelineSidePanel', () => {
@@ -85,5 +96,13 @@ describe('TimelineSidePanel', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Interactions/i }));
     expect(screen.getByText('Clicked button "Add Todo"')).toBeInTheDocument();
     expect(screen.queryByText('/api/missing')).not.toBeInTheDocument();
+
+    // Open Lifecycle tab and verify page refresh entry renders with page.reload badge.
+    fireEvent.click(screen.getByRole('tab', { name: /Lifecycle/i }));
+    expect(
+      screen.getByText('Page refreshed (http://localhost:5174/react-todo/)'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('page.reload')).toBeInTheDocument();
+    expect(screen.queryByText('Clicked button "Add Todo"')).not.toBeInTheDocument();
   });
 });

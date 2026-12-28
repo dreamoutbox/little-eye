@@ -5,4 +5,5 @@ export enum TimelineEntryKind {
   Console = 'console',
   Network = 'network',
   Interaction = 'interaction',
+  Lifecycle = 'lifecycle',
 }

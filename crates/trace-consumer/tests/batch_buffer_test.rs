@@ -202,13 +202,12 @@ fn trace_batch_routes_events_and_aggregates_session_rows() {
 }
 
 #[test]
-fn identify_routes_only_to_identities_buffer() {
+fn identify_without_session_routes_only_to_identities_buffer() {
     let mut buffer = BatchBuffer::new();
-    let session_id = Uuid::new_v4();
 
     buffer
         .push_kafka_message(KafkaMessage::Identify(IdentifyEvent {
-            session_id: Some(session_id),
+            session_id: None,
             anon_id: "anon-xyz".to_owned(),
             user_id: "user-77".to_owned(),
             timestamp: 1_733_700_123_456,
@@ -226,6 +225,69 @@ fn identify_routes_only_to_identities_buffer() {
     buffer.clear();
     assert!(buffer.is_empty());
     assert_eq!(buffer.pending_messages(), 0);
+}
+
+#[test]
+fn identify_with_session_records_user_id_on_session_and_merges_with_trace_batches() {
+    let mut buffer = BatchBuffer::new();
+    let session_only_id = Uuid::new_v4();
+    let merged_session_id = Uuid::new_v4();
+
+    // Identify arriving without any buffered trace batch for that session still writes a 0-event
+    // session row so per-session user_id is persisted even if the tab closes immediately.
+    buffer
+        .push_kafka_message(KafkaMessage::Identify(IdentifyEvent {
+            session_id: Some(session_only_id),
+            anon_id: "anon-shared".to_owned(),
+            user_id: "user-a".to_owned(),
+            timestamp: 1_733_700_100_000,
+        }))
+        .expect("push identify for standalone session");
+
+    let standalone = buffer
+        .sessions()
+        .get(&session_only_id)
+        .expect("session row recorded for identify");
+    assert_eq!(standalone.anon_id, "anon-shared");
+    assert_eq!(standalone.user_id.as_deref(), Some("user-a"));
+    assert_eq!(standalone.event_count, 0);
+    assert_eq!(standalone.error_count, 0);
+
+    // Identify arriving before a trace batch in the same flush window must not skew started_at/ended_at.
+    buffer
+        .push_kafka_message(KafkaMessage::Identify(IdentifyEvent {
+            session_id: Some(merged_session_id),
+            anon_id: "anon-shared".to_owned(),
+            user_id: "user-b".to_owned(),
+            timestamp: 1_733_700_200_000,
+        }))
+        .expect("push identify before batch");
+
+    buffer
+        .push_kafka_message(KafkaMessage::TraceBatch(KafkaTraceBatch {
+            session_id: merged_session_id,
+            identity: SessionIdentity {
+                anon_id: "anon-shared".to_owned(),
+                user_id: None,
+                ip_address: IpAddr::V4(Ipv4Addr::LOCALHOST),
+            },
+            url: Some("https://app.example.com/todos".to_owned()),
+            user_agent: Some("TestBrowser".to_owned()),
+            events: vec![sample_snapshot(Uuid::new_v4(), 1_733_700_050_000, 1)],
+        }))
+        .expect("push trace batch after identify");
+
+    let merged = buffer
+        .sessions()
+        .get(&merged_session_id)
+        .expect("merged session row");
+    assert_eq!(merged.user_id.as_deref(), Some("user-b"));
+    assert_eq!(merged.event_count, 1);
+    assert_eq!(merged.started_at, 1_733_700_050_000);
+    assert_eq!(merged.ended_at, 1_733_700_050_000);
+    assert_eq!(merged.url, "https://app.example.com/todos");
+    assert_eq!(merged.user_agent, "TestBrowser");
+    assert_eq!(buffer.identities().len(), 2);
 }
 
 #[tokio::test]

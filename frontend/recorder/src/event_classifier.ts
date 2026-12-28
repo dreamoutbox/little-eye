@@ -72,5 +72,8 @@ function resolveCustomKind(tag: string): TraceEventKind {
   if (tag === CustomEventTag.Network) {
     return TraceEventKind.Network;
   }
+  if (tag === CustomEventTag.Lifecycle) {
+    return TraceEventKind.Lifecycle;
+  }
   return TraceEventKind.Lifecycle;
 }
