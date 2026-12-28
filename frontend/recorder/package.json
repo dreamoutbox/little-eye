@@ -1,6 +1,6 @@
 {
   "name": "@little-eye/recorder",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "description": "Framework-agnostic rrweb trace recorder for little-eye",
   "main": "./dist/recorder.cjs.js",

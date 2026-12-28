@@ -22,7 +22,7 @@ dependencies = [
 
 [[package]]
 name = "api-server"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "axum",
  "chrono",
@@ -662,7 +662,7 @@ dependencies = [
 
 [[package]]
 name = "ingest-server"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "axum",
  "governor",
@@ -1441,7 +1441,7 @@ checksum = "8df9b6e13f2d32c91b9bd719c00d1958837bc7dec474d94952798cc8e69eeec3"
 
 [[package]]
 name = "trace-consumer"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "clickhouse",
  "rdkafka",
@@ -1457,7 +1457,7 @@ dependencies = [
 
 [[package]]
 name = "trace-core"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "serde",
  "serde_json",
