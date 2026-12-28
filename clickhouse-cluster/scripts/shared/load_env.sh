@@ -30,4 +30,14 @@ load_env() {
   export CLICKHOUSE_USER="${CLICKHOUSE_USER:-default}"
   export CLICKHOUSE_PASSWORD="${CLICKHOUSE_PASSWORD:-}"
   export CLICKHOUSE_CLUSTER_SECRET="${CLICKHOUSE_CLUSTER_SECRET:-ch_cluster_local_secret}"
+
+  export RUSTFS_IMAGE="${RUSTFS_IMAGE:-rustfs/rustfs:latest}"
+  export RUSTFS_API_PORT="${RUSTFS_API_PORT:-9100}"
+  export RUSTFS_CONSOLE_PORT="${RUSTFS_CONSOLE_PORT:-9101}"
+  export RUSTFS_ACCESS_KEY="${RUSTFS_ACCESS_KEY:-rustfsadmin}"
+  export RUSTFS_SECRET_KEY="${RUSTFS_SECRET_KEY:-rustfsadmin}"
+  export RUSTFS_BUCKET="${RUSTFS_BUCKET:-clickhouse-backups}"
+
+  export BACKUP_S3_PREFIX="${BACKUP_S3_PREFIX:-backups}"
+  export BACKUP_S3_REGION="${BACKUP_S3_REGION:-us-east-1}"
 }

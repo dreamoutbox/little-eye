@@ -47,6 +47,30 @@ services:
     networks:
       - clickhouse_net
 
+  rustfs:
+    image: ${RUSTFS_IMAGE:-rustfs/rustfs:latest}
+    hostname: rustfs
+    ports:
+      - "${RUSTFS_API_PORT:-9100}:9000"
+      - "${RUSTFS_CONSOLE_PORT:-9101}:9001"
+    volumes:
+      - rustfs_data:/data
+      - ./scripts/container/rustfs-healthcheck.sh:/usr/local/bin/rustfs-healthcheck.sh:ro
+    environment:
+      - RUSTFS_ADDRESS=0.0.0.0:9000
+      - RUSTFS_CONSOLE_ADDRESS=0.0.0.0:9001
+      - RUSTFS_CONSOLE_ENABLE=true
+      - RUSTFS_ACCESS_KEY=${RUSTFS_ACCESS_KEY:-rustfsadmin}
+      - RUSTFS_SECRET_KEY=${RUSTFS_SECRET_KEY:-rustfsadmin}
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/rustfs-healthcheck.sh"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+    networks:
+      - clickhouse_net
+
 networks:
   clickhouse_net:
     driver: bridge
@@ -55,3 +79,4 @@ volumes:
   keeper_1_data:
   keeper_2_data:
   keeper_3_data:
+  rustfs_data:

@@ -54,11 +54,12 @@ validate_positive_int "${target_nodes}" "nodes"
 
 "${PROJECT_ROOT}/scripts/subs/generate/sync_topology_files.sh" "${target_nodes}"
 
-log_info "Starting ClickHouse Keeper ensemble and ${target_nodes} ClickHouse node(s)..."
+log_info "Starting ClickHouse Keeper ensemble, RustFS S3, and ${target_nodes} ClickHouse node(s)..."
 run_compose "${PROJECT_ROOT}" up -d --wait --remove-orphans
 
 "${PROJECT_ROOT}/scripts/subs/generate/cleanup_stale_node_configs.sh" "${target_nodes}"
 "${PROJECT_ROOT}/scripts/subs/cluster/reload_nodes_config.sh" "${target_nodes}"
+"${PROJECT_ROOT}/scripts/subs/backup/ensure_s3_bucket.sh"
 
 log_info "Cluster '${CLUSTER_NAME}' is up with ${target_nodes} replica(s):"
 for ((i = 1; i <= target_nodes; i++)); do
@@ -66,3 +67,4 @@ for ((i = 1; i <= target_nodes; i++)); do
   native_port=$((NATIVE_PORT_BASE + i - 1))
   echo "  - clickhouse-node-${i}: HTTP http://localhost:${http_port} | Native localhost:${native_port}"
 done
+echo "  - rustfs: S3 API http://localhost:${RUSTFS_API_PORT} | Console http://localhost:${RUSTFS_CONSOLE_PORT} (bucket: ${RUSTFS_BUCKET})"

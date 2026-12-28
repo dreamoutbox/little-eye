@@ -6,12 +6,14 @@ Self-contained Docker Compose setup for a local ClickHouse cluster with dynamic 
 
 - **Coordination**: 3-node standalone ClickHouse Keeper ensemble (`clickhouse-keeper-1..3`, Raft quorum on port `9234`, client TCP on port `9181`). Decoupled from ClickHouse Server nodes so scaling server replicas never disturbs Keeper quorum.
 - **ClickHouse Server**: 1 shard x N replicas (default `3`: `clickhouse-node-1..3`), configured with `internal_replication=true`, shared `<secret>`, macros (`{cluster}`, `{shard}`, `{replica}`), and default `ReplicatedMergeTree` paths.
+- **Object Storage (Backups)**: Built-in **RustFS** S3-compatible service (`rustfs`, API on host port `9100`, Console on `9101`) with automatic bucket provisioning (`clickhouse-backups`). `./scripts/backup.sh` defaults to this RustFS instance and also supports external S3 endpoints.
 - **Dynamic Scaling**: Scripts regenerate `./generated/docker-compose.nodes.yml` and per-node `./generated/config/node-<i>/` directories, apply changes via Docker Compose, and live-reload cluster configuration (`SYSTEM RELOAD CONFIG`) without restarting existing nodes.
 
 ## Prerequisites
 
 - Docker Engine with Docker Compose v2 (`docker compose`)
 - Bash 4+
+- Python 3 (stdlib only, used for S3 SigV4 bucket/list operations)
 
 ## Directory Layout
 
@@ -29,7 +31,10 @@ clickhouse-cluster/
     ├── scale-out.sh             # Add replica node(s) live
     ├── scale-down.sh            # Remove replica node(s) live
     ├── status.sh                # Inspect containers, system.clusters, and Keeper
+    ├── sql.sh                   # Interactive ClickHouse SQL console (psql-like)
+    ├── backup.sh                # Save, list, and load S3 backups (local RustFS or external S3)
     ├── test.sh                  # End-to-end CRUD + replication verification across all nodes
+    ├── test-e2e.sh              # Full lifecycle test: CRUD -> scale-up -> scale-down -> backup -> list -> restore
     ├── container/               # Mounted container healthcheck scripts
     ├── shared/                  # Reusable helper functions (one function per file)
     └── subs/                    # Sub-stage scripts for generation and cluster ops
@@ -74,6 +79,7 @@ Ports increment linearly from `HTTP_PORT_BASE` (`8123`) and `NATIVE_PORT_BASE` (
 | `clickhouse-node-2` | `8124` | `9001` |
 | `clickhouse-node-3` | `8125` | `9002` |
 | `clickhouse-node-N` | `8123 + N - 1` | `9000 + N - 1` |
+| `rustfs` | `9100` (S3 API) | `9101` (Web Console) |
 
 ## Scripts Reference
 
@@ -120,6 +126,57 @@ Updates `cluster.xml` and reloads remaining nodes first, then stops and removes 
 ./scripts/status.sh
 ```
 
+### Interactive SQL Console
+Opens `clickhouse-client` inside a cluster node with multi-line mode enabled (like `psql`):
+```bash
+# Connect to clickhouse-node-1 (default database)
+./scripts/sql.sh
+
+# Connect to a specific node and database
+./scripts/sql.sh --node 2 --db little_eye
+
+# Run a one-off query or pipe a SQL file
+./scripts/sql.sh -q "SHOW DATABASES"
+cat init.sql | ./scripts/sql.sh
+```
+
+### Backups (Save / List / Load via S3)
+Uses ClickHouse native `BACKUP ... ON CLUSTER` and `RESTORE ... ON CLUSTER` against S3. Defaults to the local compose `rustfs` service (`http://rustfs:9000`, bucket `clickhouse-backups`) when `--endpoint` and `S3_ENDPOINT` are not specified:
+
+```bash
+# Save all user databases to local RustFS (auto-generated UTC timestamp name)
+./scripts/backup.sh save
+
+# Save a specific database or table with a custom name
+./scripts/backup.sh save --name pre-migration --db demo
+./scripts/backup.sh save --name events-snap --table demo.events
+
+# List available backups in local RustFS
+./scripts/backup.sh list
+
+# Load (restore) a backup from local RustFS
+./scripts/backup.sh load pre-migration --db demo --drop-existing
+./scripts/backup.sh load pre-migration --db demo --as-db demo_restored
+
+# Upload / list / download against an external S3-compatible source
+./scripts/backup.sh save --name prod-snap --db demo \
+  --endpoint https://s3.ap-southeast-1.amazonaws.com \
+  --bucket my-ch-backups --region ap-southeast-1 \
+  --access-key AKIA... --secret-key ... --url-style virtual
+
+./scripts/backup.sh list \
+  --endpoint https://s3.ap-southeast-1.amazonaws.com \
+  --bucket my-ch-backups --region ap-southeast-1 \
+  --access-key AKIA... --secret-key ... --url-style virtual
+
+./scripts/backup.sh load prod-snap --db demo --drop-existing \
+  --endpoint https://s3.ap-southeast-1.amazonaws.com \
+  --bucket my-ch-backups --region ap-southeast-1 \
+  --access-key AKIA... --secret-key ... --url-style virtual
+```
+
+External S3 settings can also be provided via environment variables (`S3_ENDPOINT`, `S3_BUCKET`, `S3_PREFIX`, `S3_REGION` / `AWS_REGION`, `S3_ACCESS_KEY` / `AWS_ACCESS_KEY_ID`, `S3_SECRET_KEY` / `AWS_SECRET_ACCESS_KEY`, `S3_URL_STYLE`).
+
 ### Test Cluster (CRUD & Replication)
 Creates an isolated test database (`ch_cluster_crud_test`), inserts from multiple nodes, runs `UPDATE` and `DELETE` mutations, verifies identical results on every active replica, and drops the test database automatically on exit:
 ```bash
@@ -131,6 +188,19 @@ Creates an isolated test database (`ch_cluster_crud_test`), inserts from multipl
 
 # Use a custom test database name
 ./scripts/test.sh --db my_crud_check
+```
+
+### Full End-to-End Lifecycle Test
+Runs the full verification pipeline in sequence: CRUD replication -> scale up -> scale down -> save backup -> list backups -> drop DB & restore from backup -> verify restored rows on every node:
+```bash
+# Run full lifecycle test against local RustFS and clean up automatically
+./scripts/test-e2e.sh
+
+# Scale up by 2 nodes during the test
+./scripts/test-e2e.sh --scale-by 2
+
+# Keep the test database afterwards or override backup S3 target
+./scripts/test-e2e.sh --keep --backup-name e2e-check
 ```
 
 ### Stop Cluster
@@ -218,6 +288,14 @@ INSERT INTO default.logs (level, message) VALUES ('INFO', 'replicated across all
 | `CLICKHOUSE_USER` | `default` | Client username |
 | `CLICKHOUSE_PASSWORD` | *(empty)* | Client password |
 | `CLICKHOUSE_CLUSTER_SECRET` | `ch_cluster_local_secret` | Inter-node cluster authentication secret |
+| `RUSTFS_IMAGE` | `rustfs/rustfs:latest` | RustFS S3-compatible server image |
+| `RUSTFS_API_PORT` | `9100` | Host port for RustFS S3 API (container `9000`) |
+| `RUSTFS_CONSOLE_PORT` | `9101` | Host port for RustFS Web Console (container `9001`) |
+| `RUSTFS_ACCESS_KEY` | `rustfsadmin` | RustFS root access key |
+| `RUSTFS_SECRET_KEY` | `rustfsadmin` | RustFS root secret key |
+| `RUSTFS_BUCKET` | `clickhouse-backups` | Default RustFS bucket created on startup |
+| `BACKUP_S3_PREFIX` | `backups` | Default key prefix inside the backup bucket |
+| `BACKUP_S3_REGION` | `us-east-1` | Default S3 signing region |
 
 ## Moving to a Standalone Repository
 
