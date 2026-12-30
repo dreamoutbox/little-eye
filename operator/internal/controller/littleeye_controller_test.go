@@ -215,6 +215,12 @@ func TestReconcileTogglesOptionalComponentsAndSecretRefs(t *testing.T) {
 	if err := k8s.Get(ctx, types.NamespacedName{Name: resourceName(le.Name, ComponentDemoApps), Namespace: le.Namespace}, demoDeploy); err != nil {
 		t.Fatalf("expected demo-apps deployment when enabled: %v", err)
 	}
+	assertEnvHasValue(
+		t,
+		demoDeploy.Spec.Template.Spec.Containers[0].Env,
+		"INGEST_UPSTREAM",
+		"http://dev-ingest-server.little-eye.svc.cluster.local:3001",
+	)
 
 	// Disable both dashboard and demo-apps and confirm cleanup.
 	latest := &littleeyeiov1alpha1.LittleEye{}
@@ -332,6 +338,20 @@ func TestReconcileSkipsDisabledInitJobs(t *testing.T) {
 	if updated.Status.Phase != littleeyeiov1alpha1.PhasePending {
 		t.Errorf("expected phase %q while deployments wait for readiness, got %q", littleeyeiov1alpha1.PhasePending, updated.Status.Phase)
 	}
+}
+
+func assertEnvHasValue(t *testing.T, envs []corev1.EnvVar, envName string, want string) {
+	t.Helper()
+	for _, env := range envs {
+		if env.Name != envName {
+			continue
+		}
+		if env.Value != want {
+			t.Errorf("env %s = %q, want %q", envName, env.Value, want)
+		}
+		return
+	}
+	t.Errorf("env var %s not found", envName)
 }
 
 func assertEnvHasSecretRef(t *testing.T, envs []corev1.EnvVar, envName string, secretName string, secretKey string) {

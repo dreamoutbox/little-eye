@@ -75,7 +75,7 @@ This directory contains a self-contained Docker Compose setup for deploying `lit
 From the repository root on your local machine, run:
 
 ```bash
-./scripts/vps-test-deploy.sh \
+./scripts/vps-docker-test-deploy.sh \
   --user root \
   --ip 203.0.113.10 \
   --key ~/.ssh/id_ed25519 \
@@ -83,7 +83,7 @@ From the repository root on your local machine, run:
   --tag latest
 ```
 
-See `./scripts/vps-test-deploy.sh --help` for all supported flags (custom SSH port, private registry login, custom `.env` file, skipping demo apps).
+See `./scripts/vps-docker-test-deploy.sh --help` for all supported flags (custom SSH port, private registry login, custom `.env` file, skipping demo apps).
 
 ## Accessing Kafka UI Safely
 

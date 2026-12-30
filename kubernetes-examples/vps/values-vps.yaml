@@ -1,0 +1,8 @@
+# Helm values override for installing little-eye-operator onto a single-node VPS (k3s).
+image:
+  repository: ghcr.io/dreamoutbox/little-eye/operator
+  tag: "latest"
+  pullPolicy: IfNotPresent
+
+leaderElection:
+  enabled: false

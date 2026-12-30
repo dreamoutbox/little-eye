@@ -4,3 +4,5 @@ dist/
 .env
 .DS_Store
 clickhouse-cluster
+kubeconfig-*.yaml
+dev-vps.txt

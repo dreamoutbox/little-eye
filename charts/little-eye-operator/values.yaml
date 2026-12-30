@@ -1,8 +1,8 @@
 replicaCount: 1
 
 image:
-  repository: little-eye/operator
-  tag: "local"
+  repository: ghcr.io/dreamoutbox/little-eye/operator
+  tag: ""
   pullPolicy: IfNotPresent
 
 imagePullSecrets: []

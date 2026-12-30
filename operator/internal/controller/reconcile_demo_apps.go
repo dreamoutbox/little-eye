@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"fmt"
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -36,12 +37,27 @@ func (r *LittleEyeReconciler) reconcileDemoApps(
 		return littleeyeiov1alpha1.ComponentStatus{}, false, nil
 	}
 
+	ingestPort := le.Spec.IngestServer.Service.Port
+	if ingestPort == 0 {
+		ingestPort = ingestContainerPort
+	}
+	// Use cluster FQDN because nginx's async DNS resolver does not apply /etc/resolv.conf search domains.
+	ingestUpstream := fmt.Sprintf(
+		"http://%s.%s.svc.cluster.local:%d",
+		resourceName(le.Name, ComponentIngestServer),
+		le.Namespace,
+		ingestPort,
+	)
+
 	container := corev1.Container{
 		Name:            string(ComponentDemoApps),
 		Image:           spec.Image.ResolveRef(defaultDemoAppsRepo, defaultImageTag),
 		ImagePullPolicy: spec.Image.ResolvePullPolicy(),
 		Ports: []corev1.ContainerPort{
 			{Name: "http", ContainerPort: nginxContainerPort, Protocol: corev1.ProtocolTCP},
+		},
+		Env: []corev1.EnvVar{
+			{Name: "INGEST_UPSTREAM", Value: ingestUpstream},
 		},
 		Resources:      spec.Resources,
 		ReadinessProbe: httpProbe("/", nginxContainerPort, 3, 10),

@@ -3,7 +3,7 @@
 # over SSH using pre-built container images from a container registry.
 #
 # Usage:
-#   ./scripts/vps-test-deploy.sh --user <user> --ip <ip> --key <private-key> [options]
+#   ./scripts/vps-docker-test-deploy.sh --user <user> --ip <ip> --key <private-key> [options]
 #
 # Required arguments:
 #   -u, --user <user>               SSH username on the VPS
@@ -22,14 +22,14 @@
 #   -h, --help                      Show this help message
 #
 # Examples:
-#   ./scripts/vps-test-deploy.sh \
+#   ./scripts/vps-docker-test-deploy.sh \
 #     --user root \
 #     --ip 203.0.113.10 \
 #     --key ~/.ssh/id_ed25519 \
 #     --registry ghcr.io/your-org/little-eye \
 #     --tag latest
 #
-#   GHCR_TOKEN=ghp_xxx ./scripts/vps-test-deploy.sh \
+#   GHCR_TOKEN=ghp_xxx ./scripts/vps-docker-test-deploy.sh \
 #     -u ubuntu -i 203.0.113.10 -k ~/.ssh/vps_key \
 #     --registry ghcr.io/your-org/little-eye \
 #     --registry-user your-user \
