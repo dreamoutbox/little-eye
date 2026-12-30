@@ -22,6 +22,8 @@ source "${REPO_ROOT}/scripts/shared/log_info.sh"
 
 remote_dir="${VPS_REMOTE_DIR:-/opt/little-eye-k8s}"
 namespace="${LITTLE_EYE_NAMESPACE:-little-eye}"
+clickhouse_namespace="${CLICKHOUSE_NAMESPACE:-clickhouse}"
+kafka_namespace="${KAFKA_NAMESPACE:-kafka}"
 instance_name="${LITTLE_EYE_INSTANCE:-vps}"
 image_registry="${VPS_IMAGE_REGISTRY:-ghcr.io/dreamoutbox/little-eye}"
 image_registry="${image_registry%/}"
@@ -30,6 +32,8 @@ skip_demo_apps="${VPS_SKIP_DEMO_APPS:-false}"
 
 quoted_remote_dir="$(printf '%q' "${remote_dir}")"
 quoted_namespace="$(printf '%q' "${namespace}")"
+quoted_clickhouse_namespace="$(printf '%q' "${clickhouse_namespace}")"
+quoted_kafka_namespace="$(printf '%q' "${kafka_namespace}")"
 quoted_instance="$(printf '%q' "${instance_name}")"
 
 log_info "Applying namespace, secrets, ClickHouse, and Kafka manifests..."
@@ -44,8 +48,8 @@ run_vps_sudo "
 log_info "Waiting for ClickHouse and Kafka deployments to become ready..."
 run_vps_sudo "
   set -euo pipefail
-  k3s kubectl -n ${quoted_namespace} rollout status deployment/clickhouse --timeout=300s
-  k3s kubectl -n ${quoted_namespace} rollout status deployment/kafka --timeout=300s
+  k3s kubectl -n ${quoted_clickhouse_namespace} rollout status deployment/clickhouse --timeout=300s
+  k3s kubectl -n ${quoted_kafka_namespace} rollout status deployment/kafka --timeout=300s
 " < /dev/null
 
 cr_template="${REPO_ROOT}/kubernetes-examples/vps/littleeye-vps.yaml"
@@ -88,6 +92,8 @@ if ! run_vps_sudo "k3s kubectl -n ${quoted_namespace} wait littleeye/${quoted_in
   run_vps_sudo "
     k3s kubectl -n ${quoted_namespace} get littleeye ${quoted_instance} -o yaml || true
     k3s kubectl -n ${quoted_namespace} get pods,jobs,services || true
+    k3s kubectl -n ${quoted_clickhouse_namespace} get pods || true
+    k3s kubectl -n ${quoted_kafka_namespace} get pods || true
     k3s kubectl -n ${quoted_namespace} get events --sort-by=.lastTimestamp | tail -n 25 || true
   " < /dev/null >&2
   exit 1

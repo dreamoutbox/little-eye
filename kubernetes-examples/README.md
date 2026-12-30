@@ -8,6 +8,8 @@ Manifests and Helm values for deploying the `little-eye` operator and `LittleEye
 - `vps/`: Single-node VPS (`k3s`) test setup using pre-built `ghcr.io/dreamoutbox/little-eye/*` images and operator Helm values.
 - `production/`: Production reference `LittleEye` CR targeting external Kafka and replicated ClickHouse clusters (`schemaMode: Cluster`), plus an example `Ingress`.
 
+All setups isolate components into separate namespaces: `little-eye-system` (operator), `clickhouse` (ClickHouse), `kafka` (Kafka), and `little-eye` (`LittleEye` workloads).
+
 ## Quickstart on Local `kind` Cluster
 
 Prerequisite: a running `kind` cluster (`kind create cluster`).
@@ -63,7 +65,8 @@ Tear down the example stack and operator release:
    kubectl apply -f ./kubernetes-examples/kind/secrets.yaml
    kubectl apply -f ./kubernetes-examples/kind/clickhouse.yaml
    kubectl apply -f ./kubernetes-examples/kind/kafka.yaml
-   kubectl -n little-eye rollout status deployment/clickhouse deployment/kafka --timeout=180s
+   kubectl -n clickhouse rollout status deployment/clickhouse --timeout=180s
+   kubectl -n kafka rollout status deployment/kafka --timeout=180s
    kubectl apply -f ./kubernetes-examples/kind/littleeye-dev.yaml
    ```
 
@@ -101,6 +104,8 @@ Inspect the remote cluster using the fetched kubeconfig:
 ```bash
 export KUBECONFIG=./kubeconfig-203.0.113.10.yaml
 kubectl -n little-eye get pods,services,littleeye
+kubectl -n clickhouse get pods,services
+kubectl -n kafka get pods,services
 ```
 
 Port-forward services locally (requires TCP `6443` reachable on the VPS):

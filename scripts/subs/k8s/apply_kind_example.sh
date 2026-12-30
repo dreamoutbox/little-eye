@@ -17,6 +17,8 @@ source "${REPO_ROOT}/scripts/shared/log_info.sh"
 
 readonly EXAMPLE_DIR="${REPO_ROOT}/kubernetes-examples/kind"
 readonly NAMESPACE="little-eye"
+readonly CLICKHOUSE_NAMESPACE="clickhouse"
+readonly KAFKA_NAMESPACE="kafka"
 
 log_info "Applying namespace, secrets, ClickHouse, and Kafka dev manifests..."
 kubectl apply -f "${EXAMPLE_DIR}/namespace.yaml"
@@ -25,8 +27,8 @@ kubectl apply -f "${EXAMPLE_DIR}/clickhouse.yaml"
 kubectl apply -f "${EXAMPLE_DIR}/kafka.yaml"
 
 log_info "Waiting for dev ClickHouse and Kafka deployments to become ready..."
-kubectl -n "${NAMESPACE}" rollout status deployment/clickhouse --timeout=180s
-kubectl -n "${NAMESPACE}" rollout status deployment/kafka --timeout=180s
+kubectl -n "${CLICKHOUSE_NAMESPACE}" rollout status deployment/clickhouse --timeout=180s
+kubectl -n "${KAFKA_NAMESPACE}" rollout status deployment/kafka --timeout=180s
 
 log_info "Applying LittleEye dev custom resource..."
 kubectl apply -f "${EXAMPLE_DIR}/littleeye-dev.yaml"

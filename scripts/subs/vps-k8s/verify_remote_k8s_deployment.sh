@@ -20,11 +20,15 @@ source "${REPO_ROOT}/scripts/shared/run_vps_sudo.sh"
 source "${REPO_ROOT}/scripts/shared/log_info.sh"
 
 namespace="${LITTLE_EYE_NAMESPACE:-little-eye}"
+clickhouse_namespace="${CLICKHOUSE_NAMESPACE:-clickhouse}"
+kafka_namespace="${KAFKA_NAMESPACE:-kafka}"
 instance_name="${LITTLE_EYE_INSTANCE:-vps}"
 skip_demo_apps="${VPS_SKIP_DEMO_APPS:-false}"
 local_kubeconfig="${VPS_K8S_KUBECONFIG:-./kubeconfig-${VPS_IP}.yaml}"
 
 quoted_namespace="$(printf '%q' "${namespace}")"
+quoted_clickhouse_namespace="$(printf '%q' "${clickhouse_namespace}")"
+quoted_kafka_namespace="$(printf '%q' "${kafka_namespace}")"
 quoted_instance="$(printf '%q' "${instance_name}")"
 
 check_service_http() {
@@ -54,11 +58,15 @@ if [[ "${skip_demo_apps}" != "true" ]]; then
   check_service_http "demo-apps" "5174" "/"
 fi
 
-log_info "Cluster workload status in namespace '${namespace}':"
+log_info "Cluster workload status in namespaces '${namespace}', '${clickhouse_namespace}', '${kafka_namespace}':"
 run_vps_sudo "
   k3s kubectl -n ${quoted_namespace} get littleeye ${quoted_instance}
   echo ''
   k3s kubectl -n ${quoted_namespace} get deployments,jobs,pods,services
+  echo ''
+  k3s kubectl -n ${quoted_clickhouse_namespace} get deployments,pods,services
+  echo ''
+  k3s kubectl -n ${quoted_kafka_namespace} get deployments,pods,services
 " < /dev/null
 
 log_info "VPS Kubernetes test deployment succeeded."
@@ -66,6 +74,8 @@ echo ""
 echo "Kubeconfig:"
 echo "  export KUBECONFIG=${local_kubeconfig}"
 echo "  kubectl -n ${namespace} get pods,services,littleeye"
+echo "  kubectl -n ${clickhouse_namespace} get pods,services"
+echo "  kubectl -n ${kafka_namespace} get pods,services"
 echo ""
 echo "Port-forward services locally (requires TCP/6443 reachable on ${VPS_IP}):"
 echo "  KUBECONFIG=${local_kubeconfig} LITTLE_EYE_INSTANCE=${instance_name} ./scripts/k8s-kind-port-forward.sh"

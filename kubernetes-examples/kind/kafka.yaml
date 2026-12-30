@@ -1,8 +1,13 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kafka
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: kafka
-  namespace: little-eye
+  namespace: kafka
   labels:
     app.kubernetes.io/name: kafka
     app.kubernetes.io/part-of: little-eye-dev
@@ -33,7 +38,7 @@ spec:
             - name: KAFKA_LISTENERS
               value: "PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093"
             - name: KAFKA_ADVERTISED_LISTENERS
-              value: "PLAINTEXT://kafka.little-eye.svc.cluster.local:9092,CONTROLLER://localhost:9093"
+              value: "PLAINTEXT://kafka.kafka.svc.cluster.local:9092,CONTROLLER://localhost:9093"
             - name: KAFKA_CONTROLLER_LISTENER_NAMES
               value: "CONTROLLER"
             - name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP
@@ -77,7 +82,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: kafka
-  namespace: little-eye
+  namespace: kafka
   labels:
     app.kubernetes.io/name: kafka
 spec:
